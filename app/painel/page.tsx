@@ -2,9 +2,12 @@
 
 import Link from "next/link";
 import { formatarTamanho } from "@/components/CampoArquivo";
+import { MinhasAusencias } from "@/components/Ausencias";
+import { Oportunidades } from "@/components/Oportunidades";
 import { PainelShell, useConta } from "@/components/painel";
 import { servicos } from "@/lib/data";
 import { formatarData, formatarTelefone, iniciais } from "@/lib/formatar";
+import { formatarReais } from "@/lib/pedidos";
 import type { Conta } from "@/lib/sessao";
 
 const ESTADO_TEXTO = {
@@ -44,8 +47,8 @@ export default function Painel() {
 
       <div className="mt-10 grid gap-10 lg:grid-cols-[1fr_320px]">
         <div className="space-y-10">
-          {profissional ? <Verificacao conta={conta} /> : <ProximoPasso />}
-          {profissional && <Oportunidades aprovado={estado === "aprovado"} />}
+          {profissional ? <Verificacao conta={conta} /> : <MinhasAusencias email={conta.email} />}
+          {profissional && <Oportunidades conta={conta} />}
         </div>
 
         <aside className="space-y-10">
@@ -142,55 +145,39 @@ function Verificacao({ conta }: { conta: Conta }) {
   );
 }
 
-function Oportunidades({ aprovado }: { aprovado: boolean }) {
-  return (
-    <Bloco titulo="Oportunidades de trabalho">
-      <div className="rounded-lg border border-dashed border-white/15 px-6 py-10 text-center">
-        <p className="text-sm text-white/80">
-          {aprovado ? "Nenhuma oportunidade no momento." : "Disponível após a aprovação do perfil."}
-        </p>
-        <p className="mt-1 text-xs text-muted">
-          Os pedidos de proprietários do seu bairro e serviços aparecem aqui.
-        </p>
-      </div>
-    </Bloco>
-  );
-}
-
 function PerfilProfissional({ conta }: { conta: Conta }) {
-  const nomes = (conta.servicos ?? [])
-    .map((slug) => servicos.find((s) => s.slug === slug)?.nome)
-    .filter((n): n is string => Boolean(n));
-
   return (
     <Bloco titulo="Perfil profissional">
-      <p className="text-xs uppercase tracking-wider text-muted">Serviços</p>
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="text-xs uppercase tracking-wider text-muted">Serviços e valor por visita</p>
+        <Link href="/painel/perfil" className="text-xs underline hover:text-white">
+          {conta.precos ? "Editar" : "Definir"}
+        </Link>
+      </div>
       <ul className="mt-3 space-y-2 text-sm">
-        {nomes.map((n) => (
-          <li key={n} className="border-b border-line pb-2 last:border-0">
-            {n}
+        {(conta.servicos ?? []).map((slug) => (
+          <li key={slug} className="flex justify-between gap-3 border-b border-line pb-2 last:border-0">
+            <span>{servicos.find((s) => s.slug === slug)?.nome ?? slug}</span>
+            <span className="text-muted">
+              {conta.precos?.[slug] !== undefined ? formatarReais(conta.precos[slug]) : "sem valor"}
+            </span>
           </li>
         ))}
       </ul>
+      {conta.disponibilidade && (
+        <>
+          <p className="mt-6 text-xs uppercase tracking-wider text-muted">Disponibilidade</p>
+          <p className="mt-2 text-sm text-white/80">
+            {conta.disponibilidade.map((d) => ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"][d]).join(" · ")}
+          </p>
+        </>
+      )}
       {conta.experiencia && (
         <>
           <p className="mt-6 text-xs uppercase tracking-wider text-muted">Experiência</p>
           <p className="mt-2 text-sm text-white/80">{conta.experiencia}</p>
         </>
       )}
-    </Bloco>
-  );
-}
-
-/* ---------- Proprietário ---------- */
-
-function ProximoPasso() {
-  return (
-    <Bloco titulo="Próximo passo">
-      <p className="text-sm text-white/80">
-        Em breve você poderá informar o período de ausência e escolher os cuidados para a sua
-        casa.
-      </p>
     </Bloco>
   );
 }

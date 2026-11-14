@@ -26,6 +26,8 @@ export type Conta = {
   criadaEm: string;
   senhaHash: string;
   verificacao?: Verificacao;
+  precos?: Record<string, number>; // valor por visita, por serviço
+  disponibilidade?: number[]; // dias da semana: 0 = domingo … 6 = sábado
 };
 
 const CHAVE_CONTAS = "zello:contas";
@@ -103,4 +105,15 @@ export function atualizarConta(email: string, alteracoes: Partial<Conta>): Conta
     localStorage.setItem(CHAVE_CONTAS, JSON.stringify(contas));
   } catch {}
   return contas[i];
+}
+
+export function listarProfissionais(): Conta[] {
+  return lerContas().filter((c) => c.tipo === "profissional");
+}
+
+// Só os profissionais aprovados e com preços definidos aparecem aos proprietários
+export function profissionaisAprovados(): Conta[] {
+  return listarProfissionais().filter(
+    (c) => c.verificacao?.estado === "aprovado" && c.precos && Object.keys(c.precos).length > 0,
+  );
 }

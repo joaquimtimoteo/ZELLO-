@@ -1,4 +1,4 @@
-# ZELLO — Regras de design
+# Regras de design
 
 ## Proibido
 1. Degradês (incluindo títulos com degradê)
