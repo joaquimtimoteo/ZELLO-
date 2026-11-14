@@ -47,7 +47,11 @@ export function MinhasAusencias({ email }: { email: string }) {
           {pedidos.map((p) => (
             <li key={p.id}>
               <Link
-                href={`/painel/ausencia?id=${p.id}`}
+                href={
+                  !p.pagamento && (p.estado === "aguardando" || p.estado === "confirmado")
+                    ? `/painel/pagamento?pedido=${p.id}`
+                    : `/painel/ausencia?id=${p.id}`
+                }
                 className="block rounded-xl border border-line p-5 transition-colors hover:border-white/40"
               >
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -63,9 +67,11 @@ export function MinhasAusencias({ email }: { email: string }) {
                   {p.cuidados.map((c) => nomeServico(c.slug)).join(" · ")}
                 </p>
                 <p className="mt-3 text-xs text-muted">
-                  {p.visitas?.length
-                    ? `${p.visitas.length} ${p.visitas.length === 1 ? "visita registrada" : "visitas registradas"} · ver registros`
-                    : "Ver detalhes"}
+                  {!p.pagamento && (p.estado === "aguardando" || p.estado === "confirmado")
+                    ? "Pagar agora"
+                    : p.visitas?.length
+                      ? `${p.visitas.length} ${p.visitas.length === 1 ? "visita registrada" : "visitas registradas"} · ver registros`
+                      : "Ver detalhes"}
                 </p>
               </Link>
             </li>

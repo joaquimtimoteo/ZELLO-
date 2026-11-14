@@ -2,11 +2,15 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { EscolherEstrelas, Estrelas } from "@/components/Estrelas";
 import { IconeVoltar } from "@/components/icones";
 import { PainelShell, useConta } from "@/components/painel";
 import { catalogo } from "@/lib/catalogo";
 import {
+  avaliarPedido,
   buscarPedido,
+  estadoPagamento,
+  podeAvaliar,
   diasDeAusencia,
   formatarDia,
   formatarPeriodo,
@@ -66,6 +70,8 @@ export default function DetalheAusencia() {
         </span>
       </div>
 
+      <Avaliacao pedido={pedido} aoAvaliar={() => setPedido(buscarPedido(pedido.id) ?? null)} />
+
       <div className="mt-12 grid gap-12 lg:grid-cols-[1fr_300px]">
         {/* Registros das visitas */}
         <section>
@@ -112,11 +118,109 @@ export default function DetalheAusencia() {
             </ul>
           </div>
           <div>
+            <h2 className="text-lg">Pagamento</h2>
+            {pedido.pagamento ? (
+              <dl className="mt-3 divide-y divide-line border-y border-line">
+                <div className="flex justify-between gap-3 py-3">
+                  <dt className="text-muted">Valor</dt>
+                  <dd>{formatarReais(pedido.pagamento.valor)}</dd>
+                </div>
+                <div className="flex justify-between gap-3 py-3">
+                  <dt className="text-muted">Método</dt>
+                  <dd>
+                    {pedido.pagamento.metodo === "pix"
+                      ? "Pix"
+                      : `Cartão final ${pedido.pagamento.cartaoFinal}`}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-3 py-3">
+                  <dt className="text-muted">Situação</dt>
+                  <dd>
+                    {{
+                      pendente: "Pendente",
+                      retido: "Retido até o fim da ausência",
+                      liberado: "Liberado ao profissional",
+                      reembolsado: "Reembolsado",
+                    }[estadoPagamento(pedido)]}
+                  </dd>
+                </div>
+              </dl>
+            ) : (
+              <div className="mt-3">
+                <p className="text-muted">O pagamento ainda não foi feito.</p>
+                <Link
+                  href={`/painel/pagamento?pedido=${pedido.id}`}
+                  className="mt-3 inline-flex h-10 items-center rounded-full bg-white px-5 font-medium text-ink"
+                >
+                  Pagar agora
+                </Link>
+              </div>
+            )}
+          </div>
+          <div>
             <h2 className="text-lg">Acesso à casa</h2>
             <p className="mt-3 whitespace-pre-line text-white/80">{pedido.casa.acesso}</p>
           </div>
         </aside>
       </div>
     </PainelShell>
+  );
+}
+
+function Avaliacao({ pedido, aoAvaliar }: { pedido: Pedido; aoAvaliar: () => void }) {
+  const [nota, setNota] = useState(0);
+  const [comentario, setComentario] = useState("");
+  const [erro, setErro] = useState<string>();
+
+  // Já avaliado: mostra a avaliação feita
+  if (pedido.avaliacao) {
+    return (
+      <section className="mt-10 rounded-xl border border-line p-6">
+        <p className="text-sm text-muted">A sua avaliação de {pedido.profissionalNome}</p>
+        <div className="mt-3">
+          <Estrelas nota={pedido.avaliacao.nota} tamanho="h-5 w-5" />
+        </div>
+        {pedido.avaliacao.comentario && (
+          <p className="mt-3 text-white/80">{pedido.avaliacao.comentario}</p>
+        )}
+      </section>
+    );
+  }
+
+  if (!podeAvaliar(pedido)) return null;
+
+  function enviar(e: React.FormEvent) {
+    e.preventDefault();
+    if (!nota) return setErro("Escolha uma nota de 1 a 5.");
+    if (nota <= 2 && comentario.trim().length < 10)
+      return setErro("Conte-nos em poucas palavras o que deu errado.");
+    avaliarPedido(pedido.id, nota, comentario);
+    aoAvaliar();
+  }
+
+  return (
+    <section className="mt-10 rounded-xl border border-white/40 p-6">
+      <h2 className="text-lg">Como foi o trabalho de {pedido.profissionalNome}?</h2>
+      <p className="mt-1 text-sm text-muted">
+        A sua avaliação aparece no perfil do profissional e ajuda outros proprietários a escolher.
+      </p>
+      <form onSubmit={enviar} noValidate className="mt-6 space-y-5">
+        <EscolherEstrelas valor={nota} onChange={setNota} />
+        <textarea
+          rows={3}
+          value={comentario}
+          onChange={(e) => setComentario(e.target.value)}
+          placeholder="Comentário (opcional). Ex.: muito cuidadoso com as plantas e sempre enviou fotos."
+          className="w-full rounded-lg border border-line bg-transparent px-4 py-3 outline-none placeholder:text-neutral-600 focus:border-white/60"
+        />
+        {erro && <p className="text-sm text-red-300">{erro}</p>}
+        <button
+          type="submit"
+          className="h-11 rounded-full bg-white px-6 text-sm font-medium text-ink transition-colors hover:bg-neutral-200"
+        >
+          Enviar avaliação
+        </button>
+      </form>
+    </section>
   );
 }

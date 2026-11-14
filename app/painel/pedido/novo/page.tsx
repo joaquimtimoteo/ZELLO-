@@ -12,6 +12,7 @@ import {
   formatarPeriodo,
   formatarReais,
   hojeISO,
+  resumoAvaliacoes,
   salvarPedido,
   visitas,
   type Cuidado,
@@ -54,15 +55,20 @@ export default function NovoPedido() {
   >([]);
   useEffect(() => {
     setReais(
-      profissionaisAprovados().map((c) => ({
+      profissionaisAprovados().map((c) => {
+        const r = resumoAvaliacoes(c.email);
+        return {
         id: c.email,
         nome: c.nome,
         bairro: c.bairro,
+        nota: r.total ? r.media : undefined,
+        avaliacoes: r.total || undefined,
         experiencia: c.experiencia || "Profissional verificado pela ZELLO.",
         precos: c.precos ?? {},
         disponibilidade: c.disponibilidade,
         exemplo: false as const,
-      })),
+        };
+      }),
     );
   }, []);
 
@@ -153,7 +159,7 @@ export default function NovoPedido() {
 
   function confirmar() {
     if (!conta || !escolhido) return;
-    salvarPedido(
+    const pedido = salvarPedido(
       {
       proprietarioEmail: conta.email,
       proprietarioNome: conta.nome,
@@ -170,7 +176,7 @@ export default function NovoPedido() {
       // profissionais de exemplo confirmam na hora; os reais precisam de aceitar
       escolhido.exemplo ? "confirmado" : "aguardando",
     );
-    router.push("/painel");
+    router.push(`/painel/pagamento?pedido=${pedido.id}`);
   }
 
   return (
@@ -355,7 +361,7 @@ export default function NovoPedido() {
                           <p className="text-sm text-muted">
                             {p.exemplo ? "Exemplo · " : ""}
                             {p.bairro}
-                            {p.nota ? ` · nota ${p.nota.toLocaleString("pt-BR")} (${p.avaliacoes} avaliações)` : " · novo na ZELLO"}{" "}
+                            {p.nota ? ` · nota ${p.nota.toLocaleString("pt-BR")} (${p.avaliacoes} ${p.avaliacoes === 1 ? "avaliação" : "avaliações"})` : " · ainda sem avaliações"}{" "}
                             · verificado
                           </p>
                           <p className="mt-2 text-sm text-white/80">{p.experiencia}</p>
@@ -412,7 +418,7 @@ export default function NovoPedido() {
               </li>
             </ul>
             <p className="mt-4 text-xs text-muted">
-              Nesta demonstração não há cobrança.{" "}
+              Sem taxas adicionais: você paga o total acima. Nesta demonstração não há cobrança.{" "}
               {escolhido.exemplo
                 ? "Profissional e valores de exemplo: o pedido fica confirmado na hora."
                 : "O pedido fica confirmado quando o profissional aceitar."}
@@ -445,7 +451,7 @@ export default function NovoPedido() {
               onClick={confirmar}
               className="h-12 rounded-full bg-white px-8 font-medium text-ink transition-colors hover:bg-neutral-200"
             >
-              Confirmar contratação
+              Confirmar e ir para o pagamento
             </button>
           )}
         </div>

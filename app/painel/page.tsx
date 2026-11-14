@@ -7,7 +7,9 @@ import { Oportunidades } from "@/components/Oportunidades";
 import { PainelShell, useConta } from "@/components/painel";
 import { servicos } from "@/lib/data";
 import { formatarData, formatarTelefone, iniciais } from "@/lib/formatar";
-import { formatarReais } from "@/lib/pedidos";
+import { Estrelas } from "@/components/Estrelas";
+import { COMISSAO_TEXTO } from "@/lib/financeiro";
+import { estadoPagamento, formatarReais, pedidosDoProfissional, resumoAvaliacoes } from "@/lib/pedidos";
 import type { Conta } from "@/lib/sessao";
 
 const ESTADO_TEXTO = {
@@ -52,6 +54,8 @@ export default function Painel() {
         </div>
 
         <aside className="space-y-10">
+          {profissional && <Ganhos email={conta.email} />}
+          {profissional && <Reputacao email={conta.email} />}
           {profissional && <PerfilProfissional conta={conta} />}
           <Bloco titulo="Contato">
             <dl className="divide-y divide-line text-sm">
@@ -176,6 +180,67 @@ function PerfilProfissional({ conta }: { conta: Conta }) {
         <>
           <p className="mt-6 text-xs uppercase tracking-wider text-muted">Experiência</p>
           <p className="mt-2 text-sm text-white/80">{conta.experiencia}</p>
+        </>
+      )}
+    </Bloco>
+  );
+}
+
+function Ganhos({ email }: { email: string }) {
+  const pagos = pedidosDoProfissional(email).filter((p) => p.pagamento && p.estado === "confirmado");
+  const soma = (estado: "retido" | "liberado") =>
+    pagos
+      .filter((p) => estadoPagamento(p) === estado)
+      .reduce((t, p) => t + (p.pagamento?.liquidoProfissional ?? 0), 0);
+
+  return (
+    <Bloco titulo="Ganhos">
+      <dl className="divide-y divide-line border-y border-line text-sm">
+        <div className="flex justify-between gap-3 py-3">
+          <dt className="text-muted">A receber</dt>
+          <dd>{formatarReais(soma("retido"))}</dd>
+        </div>
+        <div className="flex justify-between gap-3 py-3">
+          <dt className="text-muted">Liberado</dt>
+          <dd>{formatarReais(soma("liberado"))}</dd>
+        </div>
+      </dl>
+      <p className="mt-3 text-xs text-muted">
+        Valores já sem a comissão de {COMISSAO_TEXTO} da ZELLO. Cada pagamento é liberado depois do
+        fim da ausência.
+      </p>
+    </Bloco>
+  );
+}
+
+function Reputacao({ email }: { email: string }) {
+  const { media, total, recentes } = resumoAvaliacoes(email);
+  return (
+    <Bloco titulo="Avaliações">
+      {total === 0 ? (
+        <p className="text-sm text-muted">
+          Ainda sem avaliações. Os proprietários avaliam depois das primeiras visitas.
+        </p>
+      ) : (
+        <>
+          <div className="flex items-center gap-3">
+            <span className="text-3xl font-light">{media.toLocaleString("pt-BR")}</span>
+            <span>
+              <Estrelas nota={media} />
+              <span className="block text-xs text-muted">
+                {total} {total === 1 ? "avaliação" : "avaliações"}
+              </span>
+            </span>
+          </div>
+          <ul className="mt-5 space-y-4 text-sm">
+            {recentes.slice(0, 3).map((a) => (
+              <li key={a.criadaEm} className="border-t border-line pt-4">
+                <Estrelas nota={a.nota} tamanho="h-3.5 w-3.5" />
+                {a.comentario && <p className="mt-2 text-white/80">{a.comentario}</p>}
+                <p className="mt-1 text-xs text-muted">{a.proprietarioNome ?? "Proprietário"}</p>
+              </li>
+            ))}
+          </ul>
         </>
       )}
     </Bloco>

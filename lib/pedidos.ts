@@ -1,3 +1,5 @@
+import { dividirValor } from "./financeiro";
+
 // Pedidos de cuidado da casa (demonstração: guardados neste navegador).
 
 export type Frequencia = "diaria" | "2dias" | "semanal" | "unica";
@@ -29,6 +31,22 @@ export type Visita = {
   criadaEm: string;
 };
 
+export type Avaliacao = {
+  nota: number; // 1 a 5
+  comentario: string;
+  criadaEm: string;
+};
+
+export type Pagamento = {
+  metodo: "pix" | "cartao";
+  cartaoFinal?: string; // só os 4 últimos dígitos
+  valor: number;
+  comissao: number;
+  liquidoProfissional: number;
+  pagoEm: string;
+  reembolsadoEm?: string;
+};
+
 export type EstadoPedido = "aguardando" | "confirmado" | "recusado" | "cancelado";
 
 export type Pedido = {
@@ -46,6 +64,8 @@ export type Pedido = {
   total: number;
   estado: EstadoPedido;
   visitas?: Visita[];
+  avaliacao?: Avaliacao;
+  pagamento?: Pagamento;
   criadoEm: string;
 };
 
@@ -115,11 +135,86 @@ export function adicionarVisita(id: string, visita: Omit<Visita, "id" | "criadaE
   return atualizarPedido(id, { visitas: [...(pedido.visitas ?? []), nova] });
 }
 
+/* ---------- Pagamento ---------- */
+
+
+export function pagarPedido(id: string, metodo: "pix" | "cartao", cartaoFinal?: string): boolean {
+  const pedido = buscarPedido(id);
+  if (!pedido || pedido.pagamento) return false;
+  const { comissao, liquido } = dividirValor(pedido.total);
+  return atualizarPedido(id, {
+    pagamento: {
+      metodo,
+      cartaoFinal,
+      valor: pedido.total,
+      comissao,
+      liquidoProfissional: liquido,
+      pagoEm: new Date().toISOString(),
+    },
+  });
+}
+
+// O profissional responde; se recusar, o valor pago volta ao proprietário
+export function responderPedido(id: string, aceitar: boolean): boolean {
+  const pedido = buscarPedido(id);
+  if (!pedido) return false;
+  if (aceitar) return atualizarPedido(id, { estado: "confirmado" });
+  return atualizarPedido(id, {
+    estado: "recusado",
+    pagamento: pedido.pagamento
+      ? { ...pedido.pagamento, reembolsadoEm: new Date().toISOString() }
+      : undefined,
+  });
+}
+
+// Situação do dinheiro: retido até a ausência terminar, depois liberado ao profissional
+export function estadoPagamento(p: Pedido): "pendente" | "retido" | "liberado" | "reembolsado" {
+  if (!p.pagamento) return "pendente";
+  if (p.pagamento.reembolsadoEm) return "reembolsado";
+  if (p.estado === "confirmado" && hojeISO() > p.fim) return "liberado";
+  return "retido";
+}
+
+export function todosOsPedidos(): Pedido[] {
+  return lerTodos();
+}
+
+/* ---------- Avaliações ---------- */
+
+// O proprietário pode avaliar depois da primeira visita registrada, uma vez por pedido
+export function podeAvaliar(p: Pedido): boolean {
+  return p.estado === "confirmado" && !p.avaliacao && (p.visitas?.length ?? 0) > 0;
+}
+
+export function avaliarPedido(id: string, nota: number, comentario: string): boolean {
+  if (nota < 1 || nota > 5) return false;
+  return atualizarPedido(id, {
+    avaliacao: { nota, comentario: comentario.trim(), criadaEm: new Date().toISOString() },
+  });
+}
+
+export type ResumoAvaliacoes = {
+  media: number;
+  total: number;
+  recentes: (Avaliacao & { proprietarioNome?: string })[];
+};
+
+export function resumoAvaliacoes(profissionalEmail: string): ResumoAvaliacoes {
+  const avaliados = lerTodos().filter((p) => p.profissionalId === profissionalEmail && p.avaliacao);
+  const total = avaliados.length;
+  const media = total ? avaliados.reduce((s, p) => s + p.avaliacao!.nota, 0) / total : 0;
+  const recentes = avaliados
+    .map((p) => ({ ...p.avaliacao!, proprietarioNome: p.proprietarioNome }))
+    .sort((a, b) => b.criadaEm.localeCompare(a.criadaEm));
+  return { media: Math.round(media * 10) / 10, total, recentes };
+}
+
 /* ---------- Situação mostrada ao proprietário e ao profissional ---------- */
 
 export function situacao(p: Pedido): string {
+  if (!p.pagamento && (p.estado === "aguardando" || p.estado === "confirmado")) return "Pagamento pendente";
   if (p.estado === "aguardando") return "Aguardando resposta";
-  if (p.estado === "recusado") return "Recusado pelo profissional";
+  if (p.estado === "recusado") return p.pagamento ? "Recusado · valor reembolsado" : "Recusado pelo profissional";
   if (p.estado === "cancelado") return "Cancelado";
   const hoje = hojeISO();
   if (hoje < p.inicio) return "Agendado";

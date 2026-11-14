@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { catalogo } from "@/lib/catalogo";
+import { COMISSAO_TEXTO, dividirValor } from "@/lib/financeiro";
 import {
-  atualizarPedido,
   formatarPeriodo,
   formatarReais,
   pedidosDoProfissional,
+  responderPedido,
   situacao,
   type Pedido,
 } from "@/lib/pedidos";
@@ -26,11 +27,12 @@ export function Oportunidades({ conta }: { conta: Conta }) {
   }, [conta.email]);
 
   function responder(id: string, aceitar: boolean) {
-    atualizarPedido(id, { estado: aceitar ? "confirmado" : "recusado" });
+    responderPedido(id, aceitar);
     setPedidos(pedidosDoProfissional(conta.email));
   }
 
-  const novos = pedidos.filter((p) => p.estado === "aguardando");
+  // Só chegam ao profissional os pedidos já pagos pelo proprietário
+  const novos = pedidos.filter((p) => p.estado === "aguardando" && p.pagamento);
   const aceitos = pedidos.filter((p) => p.estado === "confirmado");
 
   let vazio = "Nenhum pedido no momento. Os pedidos de proprietários aparecem aqui.";
@@ -113,7 +115,12 @@ function Resumo({ p }: { p: Pedido }) {
     <>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="text-lg">{formatarPeriodo(p.inicio, p.fim)}</p>
-        <p className="text-lg">{formatarReais(p.total)}</p>
+        <p className="text-right">
+          <span className="block text-lg">{formatarReais(dividirValor(p.total).liquido)}</span>
+          <span className="block text-xs text-muted">
+            você recebe · {formatarReais(p.total)} − {COMISSAO_TEXTO} ZELLO
+          </span>
+        </p>
       </div>
       <p className="mt-1 text-sm text-muted">
         {p.proprietarioNome ?? "Proprietário"} · {p.casa.tipo === "casa" ? "Casa" : "Apartamento"} ·{" "}

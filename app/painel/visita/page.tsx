@@ -17,7 +17,7 @@ export default function RegistrarVisita() {
   const [conta] = useConta();
   const [pedido, setPedido] = useState<Pedido | null>();
   const [feitos, setFeitos] = useState<string[]>([]);
-  const [data, setData] = useState(hojeISO());
+  const [data, setData] = useState("");
   const [nota, setNota] = useState("");
   const [foto, setFoto] = useState<string>();
   const [erro, setErro] = useState<string>();
@@ -27,7 +27,12 @@ export default function RegistrarVisita() {
     const id = new URLSearchParams(window.location.search).get("pedido") ?? "";
     const p = buscarPedido(id) ?? null;
     setPedido(p);
-    if (p) setFeitos(p.cuidados.map((c) => c.slug));
+    if (p) {
+      setFeitos(p.cuidados.map((c) => c.slug));
+      // Hoje, se estiver dentro do período; senão, o primeiro dia da ausência
+      const hoje = hojeISO();
+      setData(hoje >= p.inicio && hoje <= p.fim ? hoje : p.inicio);
+    }
   }, []);
 
   if (!conta || pedido === undefined) return null;
