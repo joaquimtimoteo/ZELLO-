@@ -11,9 +11,15 @@ export function useConta() {
   const [conta, setConta] = useState<Conta | null>(null);
 
   useEffect(() => {
-    const c = contaAtual();
-    if (!c) router.replace("/entrar");
-    else setConta(c);
+    let ativo = true;
+    contaAtual().then((c) => {
+      if (!ativo) return;
+      if (!c) router.replace("/entrar");
+      else setConta(c);
+    });
+    return () => {
+      ativo = false;
+    };
   }, [router]);
 
   return [conta, setConta] as const;
@@ -22,9 +28,10 @@ export function useConta() {
 export function PainelShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
 
-  function terminarSessao() {
-    sair();
+  async function terminarSessao() {
+    await sair();
     router.push("/");
+    router.refresh();
   }
 
   return (

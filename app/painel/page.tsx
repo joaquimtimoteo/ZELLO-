@@ -54,8 +54,8 @@ export default function Painel() {
         </div>
 
         <aside className="space-y-10">
-          {profissional && <Ganhos email={conta.email} />}
-          {profissional && <Reputacao email={conta.email} />}
+          {profissional && <Ganhos email={conta.id} />}
+          {profissional && <Reputacao email={conta.id} />}
           {profissional && <PerfilProfissional conta={conta} />}
           <Bloco titulo="Contato">
             <dl className="divide-y divide-line text-sm">

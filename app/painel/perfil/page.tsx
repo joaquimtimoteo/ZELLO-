@@ -7,7 +7,7 @@ import { BotaoPrincipal } from "@/components/form";
 import { ICONES_SERVICOS, IconeVoltar } from "@/components/icones";
 import { PainelShell, useConta } from "@/components/painel";
 import { catalogo } from "@/lib/catalogo";
-import { atualizarConta } from "@/lib/sessao";
+import { salvarPrecos } from "@/lib/sessao";
 
 const DIAS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
@@ -46,7 +46,7 @@ export default function PrecosEDisponibilidade() {
     setDias((atual) => (atual.includes(d) ? atual.filter((x) => x !== d) : [...atual, d].sort()));
   }
 
-  function salvar(e: React.FormEvent) {
+  async function salvar(e: React.FormEvent) {
     e.preventDefault();
     if (!conta) return;
     const valores: Record<string, number> = {};
@@ -62,7 +62,11 @@ export default function PrecosEDisponibilidade() {
       setErro("Escolha pelo menos um dia da semana.");
       return;
     }
-    atualizarConta(conta.email, { precos: valores, disponibilidade: dias });
+    const resultado = await salvarPrecos(conta.id, valores, dias);
+    if (resultado.erro) {
+      setErro(resultado.erro);
+      return;
+    }
     router.push("/painel");
   }
 

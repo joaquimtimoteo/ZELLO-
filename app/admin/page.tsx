@@ -8,36 +8,30 @@ import { catalogo } from "@/lib/catalogo";
 import { COMISSAO_TEXTO } from "@/lib/financeiro";
 import { formatarData } from "@/lib/formatar";
 import { estadoPagamento, formatarReais, situacao, todosOsPedidos, type Pedido } from "@/lib/pedidos";
-import { atualizarConta, listarProfissionais, type Conta } from "@/lib/sessao";
-import {
-  contasDeTeste,
-  criarDadosDeTeste,
-  removerDadosDeTeste,
-  SENHA_TESTE,
-} from "@/lib/teste";
+import { useConta } from "@/components/painel";
+import { decidirVerificacao, linkDocumento, listarProfissionais, type Conta } from "@/lib/sessao";
 
-// Versão mínima da administração (Etapa 9): aprovar ou recusar profissionais.
-// Nesta demonstração não tem login próprio; terá na versão com backend.
+// Administração: só contas com tipo "admin" (atribuído no painel do Supabase).
+// A verificação de profissionais já usa o Supabase; pedidos e pagamentos passam na fase 3.
 
 const nomeServico = (slug: string) => catalogo.find((s) => s.slug === slug)?.nome ?? slug;
 
 export default function Admin() {
+  const [conta] = useConta();
   const [profissionais, setProfissionais] = useState<Conta[]>([]);
   const [pedidos, setPedidos] = useState<Pedido[]>([]);
-  const [teste, setTeste] = useState<Conta[]>([]);
   // A data de hoje só é lida no navegador (useEffect), não durante a pré-renderização
   const [agora, setAgora] = useState<number | null>(null);
 
-  function recarregar() {
+  async function recarregar() {
     setAgora(Date.now());
-    setProfissionais(listarProfissionais());
     setPedidos(todosOsPedidos());
-    setTeste(contasDeTeste());
+    setProfissionais(await listarProfissionais());
   }
 
   useEffect(() => {
-    recarregar();
-  }, []);
+    if (conta?.tipo === "admin") recarregar();
+  }, [conta]);
 
   // Receita da ZELLO = comissões dos pedidos pagos e não reembolsados
   const validos = pedidos.filter((p) => p.pagamento && estadoPagamento(p) !== "reembolsado");
@@ -96,15 +90,33 @@ export default function Admin() {
     ? `${parados} ${parados === 1 ? "pedido espera" : "pedidos esperam"} pagamento ou resposta`
     : "Ainda não há pedidos";
 
-  function decidir(email: string, aprovar: boolean) {
-    const atual = profissionais.find((p) => p.email === email)?.verificacao;
-    if (!atual) return;
-    atualizarConta(email, { verificacao: { ...atual, estado: aprovar ? "aprovado" : "recusado" } });
-    recarregar();
+  async function decidir(id: string, aprovar: boolean) {
+    const resultado = await decidirVerificacao(id, aprovar);
+    if (resultado.erro) alert(resultado.erro);
+    await recarregar();
+  }
+
+  async function abrirDocumento(caminho?: string) {
+    if (!caminho) return;
+    const url = await linkDocumento(caminho);
+    if (url) window.open(url, "_blank", "noopener");
   }
 
   const emAnalise = profissionais.filter((p) => p.verificacao?.estado === "em_analise");
   const outros = profissionais.filter((p) => p.verificacao?.estado !== "em_analise");
+
+  if (!conta) return null;
+  if (conta.tipo !== "admin") {
+    return (
+      <main className="mx-auto max-w-xl px-6 py-24 text-center">
+        <h1 className="text-3xl font-light">Área reservada à equipe ZELLO</h1>
+        <p className="mt-3 text-muted">Esta conta não tem permissão de administração.</p>
+        <Link href="/painel" className="mt-6 inline-block underline">
+          Voltar ao painel
+        </Link>
+      </main>
+    );
+  }
 
   return (
     <div className="min-h-[100svh]">
@@ -113,7 +125,7 @@ export default function Admin() {
           <Link href="/" className="text-2xl font-light tracking-wide">
             ZELLO<sup className="ml-0.5 text-xs">®</sup>
           </Link>
-          <span className="text-sm text-muted">Administração · demonstração</span>
+          <span className="text-sm text-muted">Administração · {conta.nome}</span>
         </div>
       </header>
 
@@ -167,7 +179,7 @@ export default function Admin() {
 
         <ul className="mt-10 space-y-4">
           {emAnalise.map((p) => (
-            <li key={p.email} className="rounded-xl border border-white/40 p-6">
+            <li key={p.id} className="rounded-xl border border-white/40 p-6">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <p className="text-lg">{p.nome}</p>
                 <p className="text-sm text-muted">
@@ -175,7 +187,7 @@ export default function Admin() {
                 </p>
               </div>
               <p className="mt-1 text-sm text-muted">
-                {p.email} · {p.bairro} · {p.verificacao?.documento === "cnh" ? "CNH" : "RG"} · CPF final{" "}
+                {p.telefone} · {p.bairro} · {p.verificacao?.documento === "cnh" ? "CNH" : "RG"} · CPF final{" "}
                 {p.verificacao?.cpfFinal}
               </p>
               <p className="mt-3 text-sm text-white/80">
@@ -183,10 +195,21 @@ export default function Admin() {
               </p>
               <ul className="mt-4 divide-y divide-line rounded-lg border border-line text-sm">
                 {p.verificacao?.arquivos?.map((a) => (
-                  <li key={a.campo} className="flex justify-between gap-4 px-4 py-2.5">
+                  <li key={a.campo} className="flex items-center justify-between gap-4 px-4 py-2.5">
                     <span>{a.campo}</span>
-                    <span className="truncate text-xs text-muted">
-                      {a.nome} · {formatarTamanho(a.tamanho)}
+                    <span className="flex items-center gap-3">
+                      <span className="truncate text-xs text-muted">
+                        {a.nome} · {formatarTamanho(a.tamanho)}
+                      </span>
+                      {a.caminho && (
+                        <button
+                          type="button"
+                          onClick={() => abrirDocumento(a.caminho)}
+                          className="text-xs underline hover:text-white"
+                        >
+                          Abrir
+                        </button>
+                      )}
                     </span>
                   </li>
                 ))}
@@ -194,14 +217,14 @@ export default function Admin() {
               <div className="mt-5 flex gap-3">
                 <button
                   type="button"
-                  onClick={() => decidir(p.email, true)}
+                  onClick={() => decidir(p.id, true)}
                   className="h-10 rounded-full bg-white px-5 text-sm font-medium text-ink transition-colors hover:bg-neutral-200"
                 >
                   Aprovar
                 </button>
                 <button
                   type="button"
-                  onClick={() => decidir(p.email, false)}
+                  onClick={() => decidir(p.id, false)}
                   className="h-10 rounded-full border border-line px-5 text-sm text-white/80 transition-colors hover:border-white/40"
                 >
                   Recusar
@@ -216,7 +239,7 @@ export default function Admin() {
             <h2 className="mt-16 text-lg">Todos os profissionais</h2>
             <ul className="mt-4 divide-y divide-line border-y border-line text-sm">
               {outros.map((p) => (
-                <li key={p.email} className="flex flex-wrap justify-between gap-2 py-3">
+                <li key={p.id} className="flex flex-wrap justify-between gap-2 py-3">
                   <span>{p.nome}</span>
                   <span className="text-muted">
                     {{
@@ -231,75 +254,6 @@ export default function Admin() {
             </ul>
           </>
         )}
-        {/* Usuários de teste */}
-        <section className="mt-20 border-t border-line pt-12">
-          <h2 className="text-2xl font-light">Usuários de teste</h2>
-          <p className="mt-3 max-w-2xl text-sm text-muted">
-            Cria 3 proprietários e 4 profissionais (aprovados, em análise e sem documentos) com 4
-            pedidos em situações diferentes. Todos usam a senha{" "}
-            <span className="text-white">{SENHA_TESTE}</span>. Criar de novo repõe o estado inicial.
-          </p>
-          <div className="mt-6 flex flex-wrap gap-3">
-            <button
-              type="button"
-              onClick={() => {
-                criarDadosDeTeste();
-                recarregar();
-              }}
-              className="h-10 rounded-full bg-white px-5 text-sm font-medium text-ink transition-colors hover:bg-neutral-200"
-            >
-              {teste.length ? "Repor usuários de teste" : "Criar usuários de teste"}
-            </button>
-            {teste.length > 0 && (
-              <button
-                type="button"
-                onClick={() => {
-                  removerDadosDeTeste();
-                  recarregar();
-                }}
-                className="h-10 rounded-full border border-line px-5 text-sm text-white/80 transition-colors hover:border-white/40"
-              >
-                Remover usuários de teste
-              </button>
-            )}
-          </div>
-
-          {teste.length > 0 && (
-            <div className="mt-8 overflow-x-auto rounded-xl border border-line">
-              <table className="w-full min-w-[640px] text-left text-sm">
-                <thead className="border-b border-line text-xs text-muted">
-                  <tr>
-                    <th className="px-4 py-3 font-normal">Nome</th>
-                    <th className="px-4 py-3 font-normal">E-mail</th>
-                    <th className="px-4 py-3 font-normal">Tipo</th>
-                    <th className="px-4 py-3 font-normal">Situação</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line">
-                  {teste.map((c) => (
-                    <tr key={c.email}>
-                      <td className="px-4 py-3">{c.nome}</td>
-                      <td className="px-4 py-3 font-mono text-xs">{c.email}</td>
-                      <td className="px-4 py-3 text-white/80">
-                        {c.tipo === "proprietario" ? "Proprietário" : "Profissional"}
-                      </td>
-                      <td className="px-4 py-3 text-muted">
-                        {c.tipo === "proprietario"
-                          ? `${pedidos.filter((p) => p.proprietarioEmail === c.email).length} pedidos`
-                          : {
-                              aprovado: "Aprovado",
-                              em_analise: "Em análise",
-                              recusado: "Recusado",
-                              pendente: "Sem documentos",
-                            }[c.verificacao?.estado ?? "pendente"]}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
       </main>
     </div>
   );

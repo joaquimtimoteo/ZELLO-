@@ -15,13 +15,14 @@ export default function Entrar() {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     setAEnviar(true);
-    const conta = await entrar(String(f.get("email") ?? ""), String(f.get("senha") ?? ""));
+    const resultado = await entrar(String(f.get("email") ?? ""), String(f.get("senha") ?? ""));
     setAEnviar(false);
-    if (!conta) {
-      setErro("E-mail ou senha incorretos.");
+    if (resultado.erro) {
+      setErro(resultado.erro);
       return;
     }
     router.push("/painel");
+    router.refresh();
   }
 
   return (

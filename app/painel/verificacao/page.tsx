@@ -8,7 +8,7 @@ import { BotaoPrincipal, Campo } from "@/components/form";
 import { IconeVoltar } from "@/components/icones";
 import { PainelShell, useConta } from "@/components/painel";
 import { cpfValido, formatarCPF } from "@/lib/cpf";
-import { atualizarConta, type ArquivoEnviado } from "@/lib/sessao";
+import { enviarVerificacao } from "@/lib/sessao";
 
 const ARQUIVOS = [
   {
@@ -53,6 +53,7 @@ export default function Verificacao() {
   const [conta] = useConta();
   const [cpf, setCpf] = useState("");
   const [erros, setErros] = useState<Erros>({});
+  const [enviando, setEnviando] = useState(false);
 
   if (!conta) return null;
 
@@ -67,7 +68,7 @@ export default function Verificacao() {
     );
   }
 
-  function enviar(e: React.FormEvent<HTMLFormElement>) {
+  async function enviar(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!conta) return;
     const f = new FormData(e.currentTarget);
@@ -88,20 +89,18 @@ export default function Verificacao() {
     setErros(novos);
     if (Object.values(novos).some(Boolean)) return;
 
-    const enviados: ArquivoEnviado[] = ARQUIVOS.map((a) => {
-      const arq = arquivo(a.name)!;
-      return { campo: a.rotulo, nome: arq.name, tamanho: arq.size };
-    });
-
-    atualizarConta(conta.email, {
-      verificacao: {
-        estado: "em_analise",
-        enviadoEm: new Date().toISOString(),
-        documento: f.get("documento") === "cnh" ? "cnh" : "rg",
-        cpfFinal: cpf.replace(/\D/g, "").slice(-2),
-        arquivos: enviados,
-      },
-    });
+    setEnviando(true);
+    const resultado = await enviarVerificacao(
+      conta.id,
+      f.get("documento") === "cnh" ? "cnh" : "rg",
+      cpf.replace(/\D/g, "").slice(-2),
+      ARQUIVOS.map((a) => ({ campo: a.rotulo, arquivo: arquivo(a.name)! })),
+    );
+    setEnviando(false);
+    if (resultado.erro) {
+      setErros({ envio: resultado.erro });
+      return;
+    }
     router.push("/painel");
   }
 
@@ -170,11 +169,14 @@ export default function Verificacao() {
         </fieldset>
 
         <p className="text-sm text-muted">
-          Nesta demonstração os arquivos não saem do seu navegador: guardamos apenas o nome e o
-          tamanho de cada um.
+          Os arquivos ficam guardados num espaço privado: só você e a equipe ZELLO podem vê-los.
+          O CPF completo não é guardado.
         </p>
 
-        <BotaoPrincipal type="submit">Enviar para análise</BotaoPrincipal>
+        {erros.envio && <p className="text-sm text-red-300">{erros.envio}</p>}
+        <BotaoPrincipal type="submit" disabled={enviando}>
+          {enviando ? "Enviando arquivos…" : "Enviar para análise"}
+        </BotaoPrincipal>
       </form>
     </PainelShell>
   );

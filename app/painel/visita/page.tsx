@@ -37,7 +37,7 @@ export default function RegistrarVisita() {
 
   if (!conta || pedido === undefined) return null;
 
-  if (!pedido || pedido.profissionalId !== conta.email || pedido.estado !== "confirmado") {
+  if (!pedido || pedido.profissionalId !== conta.id || pedido.estado !== "confirmado") {
     return (
       <PainelShell>
         <p className="text-muted">Este trabalho não foi encontrado na sua conta.</p>

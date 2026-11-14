@@ -14,13 +14,15 @@ import {
 import { servicos } from "@/lib/data";
 import { IconeProfissional } from "@/components/icones";
 import { formatarTelefone } from "@/lib/formatar";
-import { criarConta, emailJaUsado } from "@/lib/sessao";
+import { criarConta } from "@/lib/sessao";
 
 type Erros = Partial<Record<"nome" | "email" | "telefone" | "bairro" | "servicos" | "senha", string>>;
 
 export default function CadastroProfissional() {
   const router = useRouter();
   const [erros, setErros] = useState<Erros>({});
+  const [enviando, setEnviando] = useState(false);
+  const [confirmar, setConfirmar] = useState(false);
 
   async function enviar(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -30,7 +32,7 @@ export default function CadastroProfissional() {
 
     const novos: Erros = {
       nome: v("nome").trim().length >= 3 ? undefined : "Informe o seu nome completo.",
-      email: validarEmail(v("email")) ?? (emailJaUsado(v("email")) ? "Este e-mail já tem conta." : undefined),
+      email: validarEmail(v("email")),
       telefone: validarTelefone(v("telefone")),
       bairro: v("bairro").trim().length >= 3 ? undefined : "Informe o bairro onde mora.",
       servicos: escolhidos.length ? undefined : "Escolha pelo menos um serviço.",
@@ -39,7 +41,8 @@ export default function CadastroProfissional() {
     setErros(novos);
     if (Object.values(novos).some(Boolean)) return;
 
-    await criarConta({
+    setEnviando(true);
+    const resultado = await criarConta({
       tipo: "profissional",
       nome: v("nome").trim(),
       email: v("email"),
@@ -49,7 +52,17 @@ export default function CadastroProfissional() {
       experiencia: v("experiencia").trim(),
       senha: v("senha"),
     });
+    setEnviando(false);
+    if (resultado.erro) {
+      setErros(resultado.erro.includes("e-mail") ? { email: resultado.erro } : { senha: resultado.erro });
+      return;
+    }
+    if (resultado.confirmarEmail) {
+      setConfirmar(true);
+      return;
+    }
     router.push("/painel");
+    router.refresh();
   }
 
   return (
@@ -59,6 +72,11 @@ export default function CadastroProfissional() {
       voltar="/cadastro"
       icone={<IconeProfissional className="h-7 w-7" />}
     >
+      {confirmar && (
+        <p className="mb-8 rounded-lg border border-white/40 p-4 text-sm text-white/80">
+          Conta criada. Enviamos um e-mail de confirmação: abra o link para poder entrar.
+        </p>
+      )}
       <form onSubmit={enviar} noValidate className="space-y-5">
         <Campo rotulo="Nome completo" name="nome" autoComplete="name" erro={erros.nome} />
         <Campo rotulo="E-mail" name="email" type="email" autoComplete="email" erro={erros.email} />
@@ -116,7 +134,9 @@ export default function CadastroProfissional() {
         </p>
 
         <div className="pt-1">
-          <BotaoPrincipal type="submit">Criar conta</BotaoPrincipal>
+          <BotaoPrincipal type="submit" disabled={enviando}>
+            {enviando ? "Criando conta…" : "Criar conta"}
+          </BotaoPrincipal>
         </div>
       </form>
       <p className="mt-8 text-sm text-muted">

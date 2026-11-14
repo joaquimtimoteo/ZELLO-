@@ -23,12 +23,12 @@ export function Oportunidades({ conta }: { conta: Conta }) {
   const comPrecos = Boolean(conta.precos && Object.keys(conta.precos).length);
 
   useEffect(() => {
-    setPedidos(pedidosDoProfissional(conta.email));
-  }, [conta.email]);
+    setPedidos(pedidosDoProfissional(conta.id));
+  }, [conta.id]);
 
   function responder(id: string, aceitar: boolean) {
     responderPedido(id, aceitar);
-    setPedidos(pedidosDoProfissional(conta.email));
+    setPedidos(pedidosDoProfissional(conta.id));
   }
 
   // Só chegam ao profissional os pedidos já pagos pelo proprietário

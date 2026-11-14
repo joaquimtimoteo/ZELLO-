@@ -12,7 +12,6 @@ import {
   formatarPeriodo,
   formatarReais,
   hojeISO,
-  resumoAvaliacoes,
   salvarPedido,
   visitas,
   type Cuidado,
@@ -54,21 +53,20 @@ export default function NovoPedido() {
     { id: string; nome: string; bairro: string; nota?: number; avaliacoes?: number; experiencia: string; precos: Record<string, number>; disponibilidade?: number[]; exemplo: false }[]
   >([]);
   useEffect(() => {
-    setReais(
-      profissionaisAprovados().map((c) => {
-        const r = resumoAvaliacoes(c.email);
-        return {
-        id: c.email,
-        nome: c.nome,
-        bairro: c.bairro,
-        nota: r.total ? r.media : undefined,
-        avaliacoes: r.total || undefined,
-        experiencia: c.experiencia || "Profissional verificado pela ZELLO.",
-        precos: c.precos ?? {},
-        disponibilidade: c.disponibilidade,
-        exemplo: false as const,
-        };
-      }),
+    profissionaisAprovados().then((lista) =>
+      setReais(
+        lista.map((c) => ({
+          id: c.id,
+          nome: c.nome,
+          bairro: c.bairro,
+          nota: c.avaliacoes ? Number(c.nota) : undefined,
+          avaliacoes: c.avaliacoes || undefined,
+          experiencia: c.experiencia || "Profissional verificado pela ZELLO.",
+          precos: c.precos ?? {},
+          disponibilidade: c.disponibilidade,
+          exemplo: false as const,
+        })),
+      ),
     );
   }, []);
 
