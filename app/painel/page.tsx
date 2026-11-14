@@ -1,16 +1,19 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { formatarTamanho } from "@/components/CampoArquivo";
 import { MinhasAusencias } from "@/components/Ausencias";
 import { Oportunidades } from "@/components/Oportunidades";
 import { PainelShell, useConta } from "@/components/painel";
 import { servicos } from "@/lib/data";
-import { formatarData, formatarTelefone, iniciais } from "@/lib/formatar";
+import { formatarData, formatarTelefone } from "@/lib/formatar";
+import { Avatar } from "@/components/Avatar";
 import { Estrelas } from "@/components/Estrelas";
 import { COMISSAO_TEXTO } from "@/lib/financeiro";
-import { estadoPagamento, formatarReais, pedidosDoProfissional, resumoAvaliacoes } from "@/lib/pedidos";
-import type { Conta } from "@/lib/sessao";
+import { meuSaldo, type Saldo } from "@/lib/carteira";
+import { formatarReais, resumoAvaliacoes, type ResumoAvaliacoes } from "@/lib/pedidos";
+import { atualizarFoto, type Conta } from "@/lib/sessao";
 
 const ESTADO_TEXTO = {
   pendente: "Verificação pendente",
@@ -18,6 +21,41 @@ const ESTADO_TEXTO = {
   aprovado: "Perfil verificado",
   recusado: "Verificação recusada",
 } as const;
+
+// Foto de perfil com botão para trocar
+function FotoPerfil({ conta }: { conta: Conta }) {
+  const [url, setUrl] = useState(conta.fotoUrl);
+  const [aEnviar, setAEnviar] = useState(false);
+  const [erro, setErro] = useState<string>();
+
+  async function escolher(e: React.ChangeEvent<HTMLInputElement>) {
+    const arquivo = e.target.files?.[0];
+    if (!arquivo) return;
+    setAEnviar(true);
+    setErro(undefined);
+    const r = await atualizarFoto(conta.id, arquivo);
+    setAEnviar(false);
+    if (r.erro) setErro(r.erro);
+    else setUrl(r.url);
+  }
+
+  return (
+    <div className="flex items-center gap-4 sm:flex-col sm:items-center sm:gap-2">
+      <Avatar nome={conta.nome} fotoUrl={url} tamanho="g" />
+      <label className="cursor-pointer text-xs text-muted underline hover:text-white">
+        {aEnviar ? "Enviando…" : url ? "Trocar foto" : "Adicionar foto"}
+        <input
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          onChange={escolher}
+          disabled={aEnviar}
+          className="sr-only"
+        />
+      </label>
+      {erro && <span className="text-xs text-red-300">{erro}</span>}
+    </div>
+  );
+}
 
 export default function Painel() {
   const [conta] = useConta();
@@ -30,9 +68,7 @@ export default function Painel() {
     <PainelShell>
       {/* Cabeçalho do perfil */}
       <div className="flex flex-col gap-6 border-b border-line pb-10 sm:flex-row sm:items-center">
-        <span className="grid h-16 w-16 shrink-0 place-items-center rounded-full border border-line text-xl font-light">
-          {iniciais(conta.nome)}
-        </span>
+        <FotoPerfil conta={conta} />
         <div className="flex-1">
           <h1 className="text-3xl font-light">{conta.nome}</h1>
           <p className="mt-1 text-sm text-muted">
@@ -49,13 +85,13 @@ export default function Painel() {
 
       <div className="mt-10 grid gap-10 lg:grid-cols-[1fr_320px]">
         <div className="space-y-10">
-          {profissional ? <Verificacao conta={conta} /> : <MinhasAusencias email={conta.email} />}
+          {profissional ? <Verificacao conta={conta} /> : <MinhasAusencias id={conta.id} />}
           {profissional && <Oportunidades conta={conta} />}
         </div>
 
         <aside className="space-y-10">
-          {profissional && <Ganhos email={conta.id} />}
-          {profissional && <Reputacao email={conta.id} />}
+          <ResumoCarteira profissional={profissional} />
+          {profissional && <Reputacao id={conta.id} />}
           {profissional && <PerfilProfissional conta={conta} />}
           <Bloco titulo="Contato">
             <dl className="divide-y divide-line text-sm">
@@ -186,35 +222,45 @@ function PerfilProfissional({ conta }: { conta: Conta }) {
   );
 }
 
-function Ganhos({ email }: { email: string }) {
-  const pagos = pedidosDoProfissional(email).filter((p) => p.pagamento && p.estado === "confirmado");
-  const soma = (estado: "retido" | "liberado") =>
-    pagos
-      .filter((p) => estadoPagamento(p) === estado)
-      .reduce((t, p) => t + (p.pagamento?.liquidoProfissional ?? 0), 0);
+function ResumoCarteira({ profissional }: { profissional: boolean }) {
+  const [saldo, setSaldo] = useState<Saldo>();
+  useEffect(() => {
+    meuSaldo().then(setSaldo);
+  }, []);
 
   return (
-    <Bloco titulo="Ganhos">
+    <Bloco titulo="Carteira">
       <dl className="divide-y divide-line border-y border-line text-sm">
         <div className="flex justify-between gap-3 py-3">
-          <dt className="text-muted">A receber</dt>
-          <dd>{formatarReais(soma("retido"))}</dd>
+          <dt className="text-muted">Disponível</dt>
+          <dd>{saldo ? formatarReais(saldo.disponivel) : "…"}</dd>
         </div>
-        <div className="flex justify-between gap-3 py-3">
-          <dt className="text-muted">Liberado</dt>
-          <dd>{formatarReais(soma("liberado"))}</dd>
-        </div>
+        {profissional && (
+          <div className="flex justify-between gap-3 py-3">
+            <dt className="text-muted">Retido</dt>
+            <dd>{saldo ? formatarReais(saldo.retido) : "…"}</dd>
+          </div>
+        )}
       </dl>
       <p className="mt-3 text-xs text-muted">
-        Valores já sem a comissão de {COMISSAO_TEXTO} da ZELLO. Cada pagamento é liberado depois do
-        fim da ausência.
+        {profissional
+          ? `Ganhos já sem a comissão de ${COMISSAO_TEXTO} da ZELLO. O retido fica disponível depois do fim de cada ausência.`
+          : "Pague as suas ausências com o saldo da carteira."}
       </p>
+      <Link href="/painel/carteira" className="mt-4 inline-block text-sm underline hover:text-white">
+        {profissional ? "Ver movimentos e sacar" : "Ver carteira e adicionar saldo"}
+      </Link>
     </Bloco>
   );
 }
 
-function Reputacao({ email }: { email: string }) {
-  const { media, total, recentes } = resumoAvaliacoes(email);
+function Reputacao({ id }: { id: string }) {
+  const [resumo, setResumo] = useState<ResumoAvaliacoes>({ media: 0, total: 0, recentes: [] });
+  useEffect(() => {
+    resumoAvaliacoes(id).then(setResumo);
+  }, [id]);
+
+  const { media, total, recentes } = resumo;
   return (
     <Bloco titulo="Avaliações">
       {total === 0 ? (

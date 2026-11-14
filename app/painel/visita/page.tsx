@@ -25,14 +25,15 @@ export default function RegistrarVisita() {
 
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get("pedido") ?? "";
-    const p = buscarPedido(id) ?? null;
-    setPedido(p);
-    if (p) {
-      setFeitos(p.cuidados.map((c) => c.slug));
-      // Hoje, se estiver dentro do período; senão, o primeiro dia da ausência
-      const hoje = hojeISO();
-      setData(hoje >= p.inicio && hoje <= p.fim ? hoje : p.inicio);
-    }
+    buscarPedido(id).then((p) => {
+      setPedido(p);
+      if (p) {
+        setFeitos(p.cuidados.map((c) => c.slug));
+        // Hoje, se estiver dentro do período; senão, o primeiro dia da ausência
+        const hoje = hojeISO();
+        setData(hoje >= p.inicio && hoje <= p.fim ? hoje : p.inicio);
+      }
+    });
   }, []);
 
   if (!conta || pedido === undefined) return null;
@@ -63,7 +64,7 @@ export default function RegistrarVisita() {
     }
   }
 
-  function salvar(e: React.FormEvent) {
+  async function salvar(e: React.FormEvent) {
     e.preventDefault();
     if (!pedido) return;
     if (data < pedido.inicio || data > pedido.fim) {
@@ -74,10 +75,10 @@ export default function RegistrarVisita() {
     if (nota.trim().length < 5) return setErro("Escreva uma nota curta para o proprietário.");
 
     setSalvando(true);
-    const ok = adicionarVisita(pedido.id, { data, cuidados: feitos, nota: nota.trim(), foto });
+    const resultado = await adicionarVisita(pedido.id, { data, cuidados: feitos, nota: nota.trim(), foto });
     setSalvando(false);
-    if (!ok) {
-      setErro("O navegador ficou sem espaço para guardar a foto. Tente sem foto ou com uma menor.");
+    if (resultado.erro) {
+      setErro(resultado.erro);
       return;
     }
     router.push("/painel");

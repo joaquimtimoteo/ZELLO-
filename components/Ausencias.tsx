@@ -8,12 +8,12 @@ import { formatarPeriodo, formatarReais, pedidosDe, situacao, type Pedido } from
 const nomeServico = (slug: string) => catalogo.find((s) => s.slug === slug)?.nome ?? slug;
 
 // Lista das ausências contratadas pelo proprietário.
-export function MinhasAusencias({ email }: { email: string }) {
+export function MinhasAusencias({ id }: { id: string }) {
   const [pedidos, setPedidos] = useState<Pedido[]>([]);
 
   useEffect(() => {
-    setPedidos(pedidosDe(email));
-  }, [email]);
+    pedidosDe(id).then(setPedidos);
+  }, [id]);
 
   return (
     <section>

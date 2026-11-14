@@ -6,13 +6,15 @@ import { formatarTamanho } from "@/components/CampoArquivo";
 import { BarrasHorizontais, Colunas } from "@/components/Graficos";
 import { catalogo } from "@/lib/catalogo";
 import { COMISSAO_TEXTO } from "@/lib/financeiro";
-import { formatarData } from "@/lib/formatar";
+import { formatarData, formatarTelefone } from "@/lib/formatar";
 import { estadoPagamento, formatarReais, situacao, todosOsPedidos, type Pedido } from "@/lib/pedidos";
+import { Avatar } from "@/components/Avatar";
 import { useConta } from "@/components/painel";
+import { marcarSaquePago, saquesPorPagar, type Movimento } from "@/lib/carteira";
 import { decidirVerificacao, linkDocumento, listarProfissionais, type Conta } from "@/lib/sessao";
 
 // Administração: só contas com tipo "admin" (atribuído no painel do Supabase).
-// A verificação de profissionais já usa o Supabase; pedidos e pagamentos passam na fase 3.
+// Verificação, pedidos, pagamentos e receita vêm todos do Supabase.
 
 const nomeServico = (slug: string) => catalogo.find((s) => s.slug === slug)?.nome ?? slug;
 
@@ -20,13 +22,20 @@ export default function Admin() {
   const [conta] = useConta();
   const [profissionais, setProfissionais] = useState<Conta[]>([]);
   const [pedidos, setPedidos] = useState<Pedido[]>([]);
+  const [saques, setSaques] = useState<Movimento[]>([]);
   // A data de hoje só é lida no navegador (useEffect), não durante a pré-renderização
   const [agora, setAgora] = useState<number | null>(null);
 
   async function recarregar() {
     setAgora(Date.now());
-    setPedidos(todosOsPedidos());
-    setProfissionais(await listarProfissionais());
+    const [lista, profs, pendentes] = await Promise.all([
+      todosOsPedidos(),
+      listarProfissionais(),
+      saquesPorPagar(),
+    ]);
+    setPedidos(lista);
+    setProfissionais(profs);
+    setSaques(pendentes);
   }
 
   useEffect(() => {
@@ -170,6 +179,43 @@ export default function Admin() {
         </div>
         )}
 
+        <h2 className="mt-16 text-2xl font-light">Saques por pagar</h2>
+        <p className="mt-3 text-muted">
+          {saques.length === 0
+            ? "Nenhum saque aguardando transferência."
+            : `${saques.length} ${saques.length === 1 ? "saque" : "saques"} · ${formatarReais(
+                saques.reduce((t, m) => t + Math.abs(m.valor), 0),
+              )} a transferir por Pix.`}
+        </p>
+        {saques.length > 0 && (
+          <ul className="mt-6 divide-y divide-line border-y border-line text-sm">
+            {saques.map((m) => (
+              <li key={m.id} className="flex flex-wrap items-center justify-between gap-4 py-4">
+                <div>
+                  <p>
+                    {m.usuarioNome ?? "Usuário"} · {formatarReais(Math.abs(m.valor))}
+                  </p>
+                  <p className="mt-0.5 text-xs text-muted">
+                    Solicitado em {new Date(m.criadoEm).toLocaleDateString("pt-BR")} · chave Pix{" "}
+                    <span className="font-mono text-white/80">{m.chavePix}</span>
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const r = await marcarSaquePago(m.id);
+                    if (r.erro) alert(r.erro);
+                    await recarregar();
+                  }}
+                  className="h-10 rounded-full bg-white px-5 text-sm font-medium text-ink transition-colors hover:bg-neutral-200"
+                >
+                  Marcar como transferido
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+
         <h2 className="mt-16 text-2xl font-light">Verificação de profissionais</h2>
         <p className="mt-3 text-muted">
           {emAnalise.length === 0
@@ -180,14 +226,17 @@ export default function Admin() {
         <ul className="mt-10 space-y-4">
           {emAnalise.map((p) => (
             <li key={p.id} className="rounded-xl border border-white/40 p-6">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <p className="text-lg">{p.nome}</p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="flex items-center gap-3">
+                  <Avatar nome={p.nome} fotoUrl={p.fotoUrl} />
+                  <span className="text-lg">{p.nome}</span>
+                </span>
                 <p className="text-sm text-muted">
                   Enviado em {formatarData(p.verificacao?.enviadoEm)}
                 </p>
               </div>
               <p className="mt-1 text-sm text-muted">
-                {p.telefone} · {p.bairro} · {p.verificacao?.documento === "cnh" ? "CNH" : "RG"} · CPF final{" "}
+                {formatarTelefone(p.telefone)} · {p.bairro} · {p.verificacao?.documento === "cnh" ? "CNH" : "RG"} · CPF final{" "}
                 {p.verificacao?.cpfFinal}
               </p>
               <p className="mt-3 text-sm text-white/80">

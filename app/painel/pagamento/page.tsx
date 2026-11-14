@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { BotaoPrincipal, Campo } from "@/components/form";
+import { meuSaldo, pagarComSaldo } from "@/lib/carteira";
 import { IconeVoltar } from "@/components/icones";
 import { PainelShell, useConta } from "@/components/painel";
 import { catalogo } from "@/lib/catalogo";
@@ -27,7 +28,8 @@ export default function PagamentoPedido() {
   const router = useRouter();
   const [conta] = useConta();
   const [pedido, setPedido] = useState<Pedido | null>();
-  const [metodo, setMetodo] = useState<"pix" | "cartao">("pix");
+  const [metodo, setMetodo] = useState<"carteira" | "pix" | "cartao">("carteira");
+  const [saldo, setSaldo] = useState<number | null>(null);
   const [cartao, setCartao] = useState("");
   const [validade, setValidade] = useState("");
   const [erros, setErros] = useState<Record<string, string | undefined>>({});
@@ -35,12 +37,13 @@ export default function PagamentoPedido() {
 
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get("pedido") ?? "";
-    setPedido(buscarPedido(id) ?? null);
+    buscarPedido(id).then(setPedido);
+    meuSaldo().then((s) => setSaldo(s.disponivel));
   }, []);
 
   if (!conta || pedido === undefined) return null;
 
-  if (!pedido || pedido.proprietarioEmail !== conta.email) {
+  if (!pedido || pedido.proprietarioId !== conta.id) {
     return (
       <PainelShell>
         <p className="text-muted">Este pedido não foi encontrado na sua conta.</p>
@@ -69,14 +72,18 @@ export default function PagamentoPedido() {
     );
   }
 
-  function concluir(final4?: string) {
+  async function concluir(final4?: string) {
     if (!pedido) return;
     setProcessando(true);
-    // Demonstração: simula o tempo de resposta de um processador de pagamentos
-    setTimeout(() => {
-      pagarPedido(pedido.id, metodo, final4);
-      router.push(`/painel/ausencia?id=${pedido.id}`);
-    }, 900);
+    // Demonstração: o pagamento é registado na base de dados sem cobrança real
+    const resultado =
+      metodo === "carteira" ? await pagarComSaldo(pedido.id) : await pagarPedido(pedido.id, metodo, final4);
+    if (resultado.erro) {
+      setProcessando(false);
+      setErros({ pagamento: resultado.erro });
+      return;
+    }
+    router.push(`/painel/ausencia?id=${pedido.id}`);
   }
 
   function pagarComCartao(e: React.FormEvent<HTMLFormElement>) {
@@ -112,8 +119,8 @@ export default function PagamentoPedido() {
       <div className="mt-12 grid gap-12 lg:grid-cols-[1fr_340px]">
         <div className="max-w-xl">
           {/* Método */}
-          <div className="grid grid-cols-2 gap-2">
-            {(["pix", "cartao"] as const).map((m) => (
+          <div className="grid grid-cols-3 gap-2">
+            {(["carteira", "pix", "cartao"] as const).map((m) => (
               <button
                 key={m}
                 type="button"
@@ -123,12 +130,38 @@ export default function PagamentoPedido() {
                   metodo === m ? "border-white bg-white text-ink" : "border-line text-white/80 hover:border-white/40"
                 }`}
               >
-                {m === "pix" ? "Pix" : "Cartão de crédito"}
+                {m === "carteira" ? "Saldo ZELLO" : m === "pix" ? "Pix" : "Cartão de crédito"}
               </button>
             ))}
           </div>
 
-          {metodo === "pix" ? (
+          {erros.pagamento && <p className="mt-6 text-sm text-red-300">{erros.pagamento}</p>}
+
+          {metodo === "carteira" ? (
+            <div className="mt-8">
+              <div className="rounded-xl border border-line p-6">
+                <p className="text-sm text-muted">Saldo disponível</p>
+                <p className="mt-1 text-3xl font-light">{saldo === null ? "…" : formatarReais(saldo)}</p>
+                {saldo !== null && saldo < pedido.total && (
+                  <p className="mt-3 text-sm text-white/80">
+                    Faltam {formatarReais(pedido.total - saldo)}.{" "}
+                    <Link href="/painel/carteira" className="underline">
+                      Adicionar saldo
+                    </Link>
+                  </p>
+                )}
+              </div>
+              <div className="mt-6">
+                <BotaoPrincipal
+                  type="button"
+                  onClick={() => concluir()}
+                  disabled={processando || saldo === null || saldo < pedido.total}
+                >
+                  {processando ? "Confirmando pagamento…" : `Pagar ${formatarReais(pedido.total)} com saldo`}
+                </BotaoPrincipal>
+              </div>
+            </div>
+          ) : metodo === "pix" ? (
             <div className="mt-8">
               <div className="rounded-xl border border-dashed border-white/20 p-6">
                 <p className="text-xs uppercase tracking-wider text-muted">Demonstração</p>

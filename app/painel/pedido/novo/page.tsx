@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { Avatar } from "@/components/Avatar";
 import { ICONES_SERVICOS, IconeVoltar } from "@/components/icones";
 import { PainelShell, useConta } from "@/components/painel";
 import { catalogo } from "@/lib/catalogo";
@@ -18,7 +19,6 @@ import {
   type DadosCasa,
   type Frequencia,
 } from "@/lib/pedidos";
-import { profissionaisExemplo } from "@/lib/profissionais-exemplo";
 import { profissionaisAprovados } from "@/lib/sessao";
 
 const PASSOS = ["Período", "Cuidados", "Sua casa", "Profissional", "Resumo"];
@@ -37,6 +37,7 @@ export default function NovoPedido() {
   const [cuidados, setCuidados] = useState<Cuidado[]>([]);
   const [casa, setCasa] = useState<DadosCasa>({ tipo: "casa", acesso: "", animais: "", observacoes: "" });
   const [profissionalId, setProfissionalId] = useState<string>();
+  const [enviando, setEnviando] = useState(false);
 
   // Serviço já escolhido a partir do catálogo (?servico=pets)
   useEffect(() => {
@@ -48,9 +49,9 @@ export default function NovoPedido() {
 
   const dias = inicio && fim && fim >= inicio ? diasDeAusencia(inicio, fim) : 0;
 
-  // Profissionais reais aprovados (com preços e disponíveis em algum dia do período) + exemplos
+  // Profissionais aprovados (com preços e disponíveis em algum dia do período), vindos do Supabase
   const [reais, setReais] = useState<
-    { id: string; nome: string; bairro: string; nota?: number; avaliacoes?: number; experiencia: string; precos: Record<string, number>; disponibilidade?: number[]; exemplo: false }[]
+    { id: string; nome: string; bairro: string; nota?: number; avaliacoes?: number; experiencia: string; precos: Record<string, number>; disponibilidade?: number[]; fotoUrl?: string }[]
   >([]);
   useEffect(() => {
     profissionaisAprovados().then((lista) =>
@@ -64,7 +65,7 @@ export default function NovoPedido() {
           experiencia: c.experiencia || "Profissional verificado pela ZELLO.",
           precos: c.precos ?? {},
           disponibilidade: c.disponibilidade,
-          exemplo: false as const,
+          fotoUrl: c.foto_url ?? undefined,
         })),
       ),
     );
@@ -80,10 +81,9 @@ export default function NovoPedido() {
 
   // Profissionais que fazem todos os cuidados escolhidos, com o orçamento de cada um
   const opcoes = useMemo(() => {
-    const exemplos = profissionaisExemplo.map((p) => ({ ...p, exemplo: true as const }));
-    return [...reais, ...exemplos]
+    return reais
       .filter((p) => cuidados.every((c) => p.precos[c.slug] !== undefined))
-      .filter((p) => p.exemplo || !p.disponibilidade || p.disponibilidade.some((d) => diasDaSemana.has(d)))
+      .filter((p) => !p.disponibilidade || p.disponibilidade.some((d) => diasDaSemana.has(d)))
       .map((p) => {
         const itens = cuidados.map((c) => ({
           slug: c.slug,
@@ -94,7 +94,7 @@ export default function NovoPedido() {
         return { ...p, itens, total };
       })
       // reais primeiro, depois por valor
-      .sort((a, b) => Number(a.exemplo) - Number(b.exemplo) || a.total - b.total);
+      .sort((a, b) => a.total - b.total);
   }, [cuidados, dias, reais, diasDaSemana]);
 
   const escolhido = opcoes.find((o) => o.id === profissionalId);
@@ -155,26 +155,24 @@ export default function NovoPedido() {
     setCuidados((atual) => atual.map((c) => (c.slug === slug ? { ...c, frequencia } : c)));
   }
 
-  function confirmar() {
+  async function confirmar() {
     if (!conta || !escolhido) return;
-    const pedido = salvarPedido(
-      {
-      proprietarioEmail: conta.email,
-      proprietarioNome: conta.nome,
-      bairro: conta.bairro,
+    setEnviando(true);
+    // O total final é calculado pela base de dados com os preços do profissional
+    const resultado = await salvarPedido({
+      proprietarioId: conta.id,
+      profissionalId: escolhido.id,
       inicio,
       fim,
       cuidados,
       casa,
-      profissionalId: escolhido.id,
-      profissionalNome: escolhido.nome,
-      itens: escolhido.itens,
-      total: escolhido.total,
-      },
-      // profissionais de exemplo confirmam na hora; os reais precisam de aceitar
-      escolhido.exemplo ? "confirmado" : "aguardando",
-    );
-    router.push(`/painel/pagamento?pedido=${pedido.id}`);
+    });
+    setEnviando(false);
+    if (!resultado.pedido) {
+      setErro(resultado.erro);
+      return;
+    }
+    router.push(`/painel/pagamento?pedido=${resultado.pedido.id}`);
   }
 
   return (
@@ -327,12 +325,12 @@ export default function NovoPedido() {
           <section>
             <h2 className="text-2xl font-light">Escolha o profissional</h2>
             <p className="mt-2 text-sm text-muted">
-              Profissionais marcados como exemplo servem só para demonstração.
+              Profissionais verificados pela ZELLO que fazem todos os cuidados escolhidos.
             </p>
 
             {opcoes.length === 0 ? (
               <p className="mt-8 rounded-lg border border-dashed border-white/15 p-6 text-sm text-white/80">
-                Nenhum profissional faz todos os cuidados escolhidos. Volte e retire algum cuidado.
+                Nenhum profissional verificado faz todos estes cuidados nas datas escolhidas. Volte e retire algum cuidado ou mude as datas.
               </p>
             ) : (
               <ul className="mt-6 space-y-3">
@@ -351,13 +349,13 @@ export default function NovoPedido() {
                           onChange={() => setProfissionalId(p.id)}
                           className="mt-1.5 accent-white"
                         />
+                        <Avatar nome={p.nome} fotoUrl={p.fotoUrl} />
                         <div className="flex-1">
                           <div className="flex flex-wrap items-baseline justify-between gap-2">
                             <p className="text-lg">{p.nome}</p>
                             <p className="text-lg">{formatarReais(p.total)}</p>
                           </div>
                           <p className="text-sm text-muted">
-                            {p.exemplo ? "Exemplo · " : ""}
                             {p.bairro}
                             {p.nota ? ` · nota ${p.nota.toLocaleString("pt-BR")} (${p.avaliacoes} ${p.avaliacoes === 1 ? "avaliação" : "avaliações"})` : " · ainda sem avaliações"}{" "}
                             · verificado
@@ -416,10 +414,8 @@ export default function NovoPedido() {
               </li>
             </ul>
             <p className="mt-4 text-xs text-muted">
-              Sem taxas adicionais: você paga o total acima. Nesta demonstração não há cobrança.{" "}
-              {escolhido.exemplo
-                ? "Profissional e valores de exemplo: o pedido fica confirmado na hora."
-                : "O pedido fica confirmado quando o profissional aceitar."}
+              Sem taxas adicionais: você paga o total acima. O pedido fica confirmado quando o
+              profissional aceitar. Nesta fase o pagamento é de demonstração, sem cobrança.
             </p>
           </section>
         )}
@@ -447,6 +443,7 @@ export default function NovoPedido() {
             <button
               type="button"
               onClick={confirmar}
+              disabled={enviando}
               className="h-12 rounded-full bg-white px-8 font-medium text-ink transition-colors hover:bg-neutral-200"
             >
               Confirmar e ir para o pagamento

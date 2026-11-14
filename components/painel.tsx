@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { AtalhoCarteira } from "@/components/AtalhoCarteira";
 import { contaAtual, sair, type Conta } from "@/lib/sessao";
 
 // Carrega a conta da sessão; sem sessão, manda para o login.
@@ -41,13 +42,16 @@ export function PainelShell({ children }: { children: React.ReactNode }) {
           <Link href="/painel" className="text-2xl font-light tracking-wide">
             ZELLO<sup className="ml-0.5 text-xs">®</sup>
           </Link>
-          <button
-            type="button"
-            onClick={terminarSessao}
-            className="text-sm text-muted transition-colors hover:text-white"
-          >
-            Sair
-          </button>
+          <nav className="flex items-center gap-6 text-sm">
+            <AtalhoCarteira />
+            <button
+              type="button"
+              onClick={terminarSessao}
+              className="text-muted transition-colors hover:text-white"
+            >
+              Sair
+            </button>
+          </nav>
         </div>
       </header>
       <main className="mx-auto max-w-5xl px-6 py-16">{children}</main>

@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion, useMotionValueEvent, useScroll } from "motion/react";
+import { AtalhoCarteira } from "@/components/AtalhoCarteira";
+import { createClient } from "@/lib/supabase/client";
 
 const links = [
   { id: "como-funciona", label: "Como funciona" },
@@ -17,6 +19,14 @@ export function Header() {
   const [active, setActive] = useState<string | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
+  const [comSessao, setComSessao] = useState(false);
+
+  // Só no navegador: verifica se há sessão para trocar os botões de conta
+  useEffect(() => {
+    createClient()
+      .auth.getUser()
+      .then(({ data }) => setComSessao(Boolean(data.user)));
+  }, []);
 
   // Fundo do menu aparece ao rolar; no topo nenhuma secção fica ativa
   useMotionValueEvent(scrollY, "change", (y) => {
@@ -91,15 +101,28 @@ export function Header() {
         </nav>
 
         <div className="flex items-center gap-3 text-sm">
-          <Link href="/entrar" className="hidden text-muted transition-colors hover:text-white sm:inline">
-            Entrar
-          </Link>
-          <Link
-            href="/cadastro"
-            className="hidden rounded-full bg-white px-4 py-2 font-medium text-ink transition-colors hover:bg-neutral-200 sm:inline-block"
-          >
-            Criar conta
-          </Link>
+          {comSessao ? (
+            <>
+              <Link href="/painel" className="hidden text-muted transition-colors hover:text-white sm:inline">
+                Painel
+              </Link>
+              <span className="hidden sm:inline-flex">
+                <AtalhoCarteira destaque />
+              </span>
+            </>
+          ) : (
+            <>
+              <Link href="/entrar" className="hidden text-muted transition-colors hover:text-white sm:inline">
+                Entrar
+              </Link>
+              <Link
+                href="/cadastro"
+                className="hidden rounded-full bg-white px-4 py-2 font-medium text-ink transition-colors hover:bg-neutral-200 sm:inline-block"
+              >
+                Criar conta
+              </Link>
+            </>
+          )}
 
           {/* Botão do menu no telemóvel */}
           <button
@@ -134,7 +157,9 @@ export function Header() {
             className="overflow-hidden border-t border-line bg-ink md:hidden"
           >
             <ul className="flex flex-col gap-1 px-6 py-4">
-              {[...links.map((l) => ({ href: `/#${l.id}`, label: l.label })), { href: "/entrar", label: "Entrar" }, { href: "/cadastro", label: "Criar conta" }].map(
+              {[...links.map((l) => ({ href: `/#${l.id}`, label: l.label })), ...(comSessao
+                  ? [{ href: "/painel", label: "Painel" }, { href: "/painel/carteira", label: "Carteira" }]
+                  : [{ href: "/entrar", label: "Entrar" }, { href: "/cadastro", label: "Criar conta" }])].map(
                 (l) => (
                   <li key={l.href}>
                     <a

@@ -22,13 +22,18 @@ export function Oportunidades({ conta }: { conta: Conta }) {
   const aprovado = conta.verificacao?.estado === "aprovado";
   const comPrecos = Boolean(conta.precos && Object.keys(conta.precos).length);
 
+  const [ocupado, setOcupado] = useState<string | null>(null);
+
   useEffect(() => {
-    setPedidos(pedidosDoProfissional(conta.id));
+    pedidosDoProfissional(conta.id).then(setPedidos);
   }, [conta.id]);
 
-  function responder(id: string, aceitar: boolean) {
-    responderPedido(id, aceitar);
-    setPedidos(pedidosDoProfissional(conta.id));
+  async function responder(id: string, aceitar: boolean) {
+    setOcupado(id);
+    const resultado = await responderPedido(id, aceitar);
+    if (resultado.erro) alert(resultado.erro);
+    setPedidos(await pedidosDoProfissional(conta.id));
+    setOcupado(null);
   }
 
   // Só chegam ao profissional os pedidos já pagos pelo proprietário
@@ -63,6 +68,7 @@ export function Oportunidades({ conta }: { conta: Conta }) {
                 <div className="mt-5 flex gap-3">
                   <button
                     type="button"
+                    disabled={ocupado === p.id}
                     onClick={() => responder(p.id, true)}
                     className="h-10 rounded-full bg-white px-5 text-sm font-medium text-ink transition-colors hover:bg-neutral-200"
                   >
@@ -70,6 +76,7 @@ export function Oportunidades({ conta }: { conta: Conta }) {
                   </button>
                   <button
                     type="button"
+                    disabled={ocupado === p.id}
                     onClick={() => responder(p.id, false)}
                     className="h-10 rounded-full border border-line px-5 text-sm text-white/80 transition-colors hover:border-white/40"
                   >

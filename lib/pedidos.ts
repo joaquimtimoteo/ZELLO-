@@ -1,6 +1,7 @@
-import { dividirValor } from "./financeiro";
+// Pedidos, pagamentos, visitas e avaliações no Supabase.
+// As regras (preços, totais, quem pode fazer o quê) estão na base de dados: supabase/schema.sql.
 
-// Pedidos de cuidado da casa (demonstração: guardados neste navegador).
+import { createClient } from "@/lib/supabase/client";
 
 export type Frequencia = "diaria" | "2dias" | "semanal" | "unica";
 
@@ -25,21 +26,17 @@ export type ItemOrcamento = { slug: string; visitas: number; precoVisita: number
 export type Visita = {
   id: string;
   data: string; // AAAA-MM-DD
-  cuidados: string[]; // slugs feitos nesta visita
+  cuidados: string[];
   nota: string;
-  foto?: string; // imagem reduzida (data URL)
+  foto?: string; // link temporário para ver a foto
   criadaEm: string;
 };
 
-export type Avaliacao = {
-  nota: number; // 1 a 5
-  comentario: string;
-  criadaEm: string;
-};
+export type Avaliacao = { nota: number; comentario: string; criadaEm: string };
 
 export type Pagamento = {
-  metodo: "pix" | "cartao";
-  cartaoFinal?: string; // só os 4 últimos dígitos
+  metodo: "pix" | "cartao" | "carteira";
+  cartaoFinal?: string;
   valor: number;
   comissao: number;
   liquidoProfissional: number;
@@ -51,14 +48,14 @@ export type EstadoPedido = "aguardando" | "confirmado" | "recusado" | "cancelado
 
 export type Pedido = {
   id: string;
-  proprietarioEmail: string;
+  proprietarioId: string;
   proprietarioNome?: string;
   bairro?: string;
-  inicio: string; // AAAA-MM-DD
-  fim: string; // AAAA-MM-DD
+  inicio: string;
+  fim: string;
   cuidados: Cuidado[];
   casa: DadosCasa;
-  profissionalId: string; // e-mail do profissional real ou id de exemplo
+  profissionalId: string;
   profissionalNome: string;
   itens: ItemOrcamento[];
   total: number;
@@ -69,114 +66,172 @@ export type Pedido = {
   criadoEm: string;
 };
 
-const CHAVE = "zello:pedidos";
+/* ---------- Leitura ---------- */
 
-function lerTodos(): Pedido[] {
-  try {
-    return JSON.parse(localStorage.getItem(CHAVE) ?? "[]") as Pedido[];
-  } catch {
-    return [];
-  }
-}
+// Pedido com tudo o que lhe pertence, numa só consulta
+const CAMPOS = `
+  *,
+  pagamento:pagamentos(*),
+  visitas(*),
+  avaliacao:avaliacoes(*),
+  profissional:profiles!pedidos_profissional_id_fkey(nome),
+  proprietario:profiles!pedidos_proprietario_id_fkey(nome, bairro)
+`;
 
-// Devolve false se o navegador não tiver espaço (ex.: muitas fotos)
-function gravarTodos(pedidos: Pedido[]): boolean {
-  try {
-    localStorage.setItem(CHAVE, JSON.stringify(pedidos));
-    return true;
-  } catch {
-    return false;
-  }
-}
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const umSo = (x: any) => (Array.isArray(x) ? x[0] : x) ?? undefined;
 
-export function pedidosDe(email: string): Pedido[] {
-  return lerTodos()
-    .filter((p) => p.proprietarioEmail === email)
-    .sort((a, b) => a.inicio.localeCompare(b.inicio));
-}
-
-export function pedidosDoProfissional(email: string): Pedido[] {
-  return lerTodos()
-    .filter((p) => p.profissionalId === email)
-    .sort((a, b) => a.inicio.localeCompare(b.inicio));
-}
-
-export function buscarPedido(id: string): Pedido | undefined {
-  return lerTodos().find((p) => p.id === id);
-}
-
-export function salvarPedido(
-  dados: Omit<Pedido, "id" | "criadoEm" | "estado" | "visitas">,
-  estado: EstadoPedido,
-): Pedido {
-  const pedido: Pedido = {
-    ...dados,
-    id: `p_${Date.now().toString(36)}`,
-    estado,
-    visitas: [],
-    criadoEm: new Date().toISOString(),
+function paraPedido(l: any): Pedido {
+  const pg = umSo(l.pagamento);
+  const av = umSo(l.avaliacao);
+  return {
+    id: l.id,
+    proprietarioId: l.proprietario_id,
+    proprietarioNome: umSo(l.proprietario)?.nome,
+    bairro: umSo(l.proprietario)?.bairro,
+    inicio: l.inicio,
+    fim: l.fim,
+    cuidados: l.cuidados ?? [],
+    casa: l.casa ?? { tipo: "casa", acesso: "", animais: "", observacoes: "" },
+    profissionalId: l.profissional_id,
+    profissionalNome: umSo(l.profissional)?.nome ?? "Profissional",
+    itens: (l.itens ?? []).map((i: any) => ({ ...i, precoVisita: Number(i.precoVisita) })),
+    total: Number(l.total),
+    estado: l.estado,
+    criadoEm: l.criado_em,
+    pagamento: pg
+      ? {
+          metodo: pg.metodo,
+          cartaoFinal: pg.cartao_final ?? undefined,
+          valor: Number(pg.valor),
+          comissao: Number(pg.comissao),
+          liquidoProfissional: Number(pg.liquido_profissional),
+          pagoEm: pg.pago_em,
+          reembolsadoEm: pg.reembolsado_em ?? undefined,
+        }
+      : undefined,
+    avaliacao: av ? { nota: av.nota, comentario: av.comentario, criadaEm: av.criado_em } : undefined,
+    visitas: (l.visitas ?? []).map((v: any) => ({
+      id: v.id,
+      data: v.data,
+      cuidados: v.cuidados,
+      nota: v.nota,
+      foto: v.foto ?? undefined,
+      criadaEm: v.criado_em,
+    })),
   };
-  gravarTodos([...lerTodos(), pedido]);
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+// Troca o caminho de cada foto por um link temporário (1 hora)
+async function assinarFotos(pedidos: Pedido[]): Promise<Pedido[]> {
+  const caminhos = pedidos.flatMap((p) => (p.visitas ?? []).map((v) => v.foto).filter(Boolean)) as string[];
+  if (!caminhos.length) return pedidos;
+  const { data } = await createClient().storage.from("visitas").createSignedUrls(caminhos, 3600);
+  const links = new Map<string, string>(
+    ((data ?? []) as { path: string | null; signedUrl: string }[]).map((d) => [d.path ?? "", d.signedUrl]),
+  );
+  return pedidos.map((p) => ({
+    ...p,
+    visitas: p.visitas?.map((v) => ({ ...v, foto: v.foto ? links.get(v.foto) ?? undefined : undefined })),
+  }));
+}
+
+async function consultar(filtro?: { coluna: string; valor: string }): Promise<Pedido[]> {
+  let q = createClient().from("pedidos").select(CAMPOS).order("inicio");
+  if (filtro) q = q.eq(filtro.coluna, filtro.valor);
+  const { data } = await q;
+  return (data ?? []).map(paraPedido);
+}
+
+export const pedidosDe = (proprietarioId: string) =>
+  consultar({ coluna: "proprietario_id", valor: proprietarioId });
+
+export const pedidosDoProfissional = (profissionalId: string) =>
+  consultar({ coluna: "profissional_id", valor: profissionalId });
+
+// Administração (a base de dados só devolve tudo a contas admin)
+export const todosOsPedidos = () => consultar();
+
+export async function buscarPedido(id: string): Promise<Pedido | null> {
+  const { data } = await createClient().from("pedidos").select(CAMPOS).eq("id", id).maybeSingle();
+  if (!data) return null;
+  const [pedido] = await assinarFotos([paraPedido(data)]);
   return pedido;
 }
 
-export function atualizarPedido(id: string, alteracoes: Partial<Pedido>): boolean {
-  const todos = lerTodos();
-  const i = todos.findIndex((p) => p.id === id);
-  if (i < 0) return false;
-  todos[i] = { ...todos[i], ...alteracoes };
-  return gravarTodos(todos);
+/* ---------- Escrita ---------- */
+
+// O total e os valores por visita são calculados pela base de dados
+export async function salvarPedido(dados: {
+  proprietarioId: string;
+  profissionalId: string;
+  inicio: string;
+  fim: string;
+  cuidados: Cuidado[];
+  casa: DadosCasa;
+}): Promise<{ pedido?: Pedido; erro?: string }> {
+  const { data, error } = await createClient()
+    .from("pedidos")
+    .insert({
+      proprietario_id: dados.proprietarioId,
+      profissional_id: dados.profissionalId,
+      inicio: dados.inicio,
+      fim: dados.fim,
+      cuidados: dados.cuidados,
+      casa: dados.casa,
+    })
+    .select(CAMPOS)
+    .single();
+  if (error || !data) return { erro: error?.message.includes("indisponível") ? "Este profissional não está disponível." : "Não foi possível criar o pedido." };
+  return { pedido: paraPedido(data) };
 }
 
-export function adicionarVisita(id: string, visita: Omit<Visita, "id" | "criadaEm">): boolean {
-  const pedido = buscarPedido(id);
-  if (!pedido) return false;
-  const nova: Visita = { ...visita, id: `v_${Date.now().toString(36)}`, criadaEm: new Date().toISOString() };
-  return atualizarPedido(id, { visitas: [...(pedido.visitas ?? []), nova] });
-}
-
-/* ---------- Pagamento ---------- */
-
-
-export function pagarPedido(id: string, metodo: "pix" | "cartao", cartaoFinal?: string): boolean {
-  const pedido = buscarPedido(id);
-  if (!pedido || pedido.pagamento) return false;
-  const { comissao, liquido } = dividirValor(pedido.total);
-  return atualizarPedido(id, {
-    pagamento: {
-      metodo,
-      cartaoFinal,
-      valor: pedido.total,
-      comissao,
-      liquidoProfissional: liquido,
-      pagoEm: new Date().toISOString(),
-    },
+export async function pagarPedido(id: string, metodo: "pix" | "cartao", cartaoFinal?: string) {
+  const { error } = await createClient().rpc("pagar_pedido_demonstracao", {
+    p_pedido: id,
+    p_metodo: metodo,
+    p_cartao_final: cartaoFinal ?? null,
   });
+  return error ? { erro: "Não foi possível confirmar o pagamento." } : {};
 }
 
-// O profissional responde; se recusar, o valor pago volta ao proprietário
-export function responderPedido(id: string, aceitar: boolean): boolean {
-  const pedido = buscarPedido(id);
-  if (!pedido) return false;
-  if (aceitar) return atualizarPedido(id, { estado: "confirmado" });
-  return atualizarPedido(id, {
-    estado: "recusado",
-    pagamento: pedido.pagamento
-      ? { ...pedido.pagamento, reembolsadoEm: new Date().toISOString() }
-      : undefined,
+// O profissional aceita ou recusa; recusar reembolsa (na base de dados)
+export async function responderPedido(id: string, aceitar: boolean) {
+  const { error } = await createClient().rpc("responder_pedido", { p_pedido: id, p_aceitar: aceitar });
+  return error ? { erro: "Não foi possível responder ao pedido." } : {};
+}
+
+function dataUrlParaBlob(dataUrl: string): Blob {
+  const [cabecalho, base64] = dataUrl.split(",");
+  const tipo = cabecalho.match(/data:(.*?);/)?.[1] ?? "image/jpeg";
+  const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+  return new Blob([bytes], { type: tipo });
+}
+
+export async function adicionarVisita(
+  pedidoId: string,
+  visita: { data: string; cuidados: string[]; nota: string; foto?: string },
+): Promise<{ erro?: string }> {
+  const supabase = createClient();
+  let caminho: string | null = null;
+
+  if (visita.foto) {
+    caminho = `${pedidoId}/${Date.now()}.jpg`;
+    const { error } = await supabase.storage
+      .from("visitas")
+      .upload(caminho, dataUrlParaBlob(visita.foto), { contentType: "image/jpeg" });
+    if (error) return { erro: "Não foi possível enviar a foto." };
+  }
+
+  const { error } = await supabase.from("visitas").insert({
+    pedido_id: pedidoId,
+    data: visita.data,
+    cuidados: visita.cuidados,
+    nota: visita.nota,
+    foto: caminho,
   });
-}
-
-// Situação do dinheiro: retido até a ausência terminar, depois liberado ao profissional
-export function estadoPagamento(p: Pedido): "pendente" | "retido" | "liberado" | "reembolsado" {
-  if (!p.pagamento) return "pendente";
-  if (p.pagamento.reembolsadoEm) return "reembolsado";
-  if (p.estado === "confirmado" && hojeISO() > p.fim) return "liberado";
-  return "retido";
-}
-
-export function todosOsPedidos(): Pedido[] {
-  return lerTodos();
+  return error ? { erro: "Não foi possível registrar a visita." } : {};
 }
 
 /* ---------- Avaliações ---------- */
@@ -186,11 +241,14 @@ export function podeAvaliar(p: Pedido): boolean {
   return p.estado === "confirmado" && !p.avaliacao && (p.visitas?.length ?? 0) > 0;
 }
 
-export function avaliarPedido(id: string, nota: number, comentario: string): boolean {
-  if (nota < 1 || nota > 5) return false;
-  return atualizarPedido(id, {
-    avaliacao: { nota, comentario: comentario.trim(), criadaEm: new Date().toISOString() },
+export async function avaliarPedido(p: Pedido, nota: number, comentario: string) {
+  const { error } = await createClient().from("avaliacoes").insert({
+    pedido_id: p.id,
+    profissional_id: p.profissionalId,
+    nota,
+    comentario: comentario.trim(),
   });
+  return error ? { erro: "Não foi possível enviar a avaliação." } : {};
 }
 
 export type ResumoAvaliacoes = {
@@ -199,17 +257,37 @@ export type ResumoAvaliacoes = {
   recentes: (Avaliacao & { proprietarioNome?: string })[];
 };
 
-export function resumoAvaliacoes(profissionalEmail: string): ResumoAvaliacoes {
-  const avaliados = lerTodos().filter((p) => p.profissionalId === profissionalEmail && p.avaliacao);
-  const total = avaliados.length;
-  const media = total ? avaliados.reduce((s, p) => s + p.avaliacao!.nota, 0) / total : 0;
-  const recentes = avaliados
-    .map((p) => ({ ...p.avaliacao!, proprietarioNome: p.proprietarioNome }))
-    .sort((a, b) => b.criadaEm.localeCompare(a.criadaEm));
-  return { media: Math.round(media * 10) / 10, total, recentes };
+export async function resumoAvaliacoes(profissionalId: string): Promise<ResumoAvaliacoes> {
+  const { data } = await createClient()
+    .from("avaliacoes")
+    .select("nota, comentario, criado_em, pedido:pedidos(proprietario:profiles!pedidos_proprietario_id_fkey(nome))")
+    .eq("profissional_id", profissionalId)
+    .order("criado_em", { ascending: false });
+
+  /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
+  const lista = (data ?? []) as any[];
+  const total = lista.length;
+  const media = total ? lista.reduce((s, a) => s + a.nota, 0) / total : 0;
+  return {
+    media: Math.round(media * 10) / 10,
+    total,
+    recentes: lista.map((a) => ({
+      nota: a.nota,
+      comentario: a.comentario,
+      criadaEm: a.criado_em,
+      proprietarioNome: umSo(umSo(a.pedido)?.proprietario)?.nome,
+    })),
+  };
 }
 
-/* ---------- Situação mostrada ao proprietário e ao profissional ---------- */
+/* ---------- Situação ---------- */
+
+export function estadoPagamento(p: Pedido): "pendente" | "retido" | "liberado" | "reembolsado" {
+  if (!p.pagamento) return "pendente";
+  if (p.pagamento.reembolsadoEm) return "reembolsado";
+  if (p.estado === "confirmado" && hojeISO() > p.fim) return "liberado";
+  return "retido";
+}
 
 export function situacao(p: Pedido): string {
   if (!p.pagamento && (p.estado === "aguardando" || p.estado === "confirmado")) return "Pagamento pendente";
@@ -234,12 +312,12 @@ export function hojeISO() {
   return `${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, "0")}-${String(h.getDate()).padStart(2, "0")}`;
 }
 
-// Número de dias da ausência, contando o primeiro e o último
 export function diasDeAusencia(inicio: string, fim: string) {
   const ms = paraData(fim).getTime() - paraData(inicio).getTime();
   return Math.round(ms / 86_400_000) + 1;
 }
 
+// Usado só para a estimativa no ecrã; o valor final é calculado pela base de dados
 export function visitas(frequencia: Frequencia, dias: number) {
   switch (frequencia) {
     case "diaria":
@@ -254,8 +332,7 @@ export function visitas(frequencia: Frequencia, dias: number) {
 }
 
 export function formatarPeriodo(inicio: string, fim: string) {
-  const f = (iso: string) =>
-    paraData(iso).toLocaleDateString("pt-BR", { day: "numeric", month: "short" });
+  const f = (iso: string) => paraData(iso).toLocaleDateString("pt-BR", { day: "numeric", month: "short" });
   return `${f(inicio)} a ${f(fim)}`;
 }
 

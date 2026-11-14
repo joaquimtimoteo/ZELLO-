@@ -30,6 +30,7 @@ export type Conta = {
   verificacao?: Verificacao;
   precos?: Record<string, number>; // valor por visita, por serviço
   disponibilidade?: number[]; // dias da semana: 0 = domingo … 6 = sábado
+  fotoUrl?: string;
 };
 
 type LinhaPerfil = {
@@ -43,6 +44,7 @@ type LinhaPerfil = {
   precos: Record<string, number>;
   disponibilidade: number[];
   criado_em: string;
+  foto_url: string | null;
 };
 
 type LinhaVerificacao = {
@@ -67,6 +69,7 @@ function montarConta(p: LinhaPerfil, email: string, v?: LinhaVerificacao | null)
     criadaEm: p.criado_em,
     precos: Object.keys(p.precos ?? {}).length ? p.precos : undefined,
     disponibilidade: p.disponibilidade?.length ? p.disponibilidade : undefined,
+    fotoUrl: p.foto_url ?? undefined,
     verificacao: v
       ? {
           estado: v.estado,
@@ -146,6 +149,45 @@ export async function sair(): Promise<void> {
   await createClient().auth.signOut();
 }
 
+/* ---------- Foto de perfil ---------- */
+
+// Reduz a foto no navegador, envia para o bucket público "avatares" e grava o endereço no perfil
+export async function atualizarFoto(id: string, arquivo: File): Promise<{ url?: string; erro?: string }> {
+  if (!["image/jpeg", "image/png", "image/webp"].includes(arquivo.type)) {
+    return { erro: "Use uma foto em JPG, PNG ou WEBP." };
+  }
+  const { reduzirFoto } = await import("@/lib/imagem");
+  let dataUrl: string;
+  try {
+    dataUrl = await reduzirFoto(arquivo, 512, 0.85);
+  } catch {
+    return { erro: "Não foi possível ler a foto." };
+  }
+  const [, base64] = dataUrl.split(",");
+  const blob = new Blob([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], { type: "image/jpeg" });
+
+  const supabase = createClient();
+  // Nome novo a cada troca, para o navegador não mostrar a foto antiga guardada em cache
+  const caminho = `${id}/${Date.now()}.jpg`;
+  const { error } = await supabase.storage.from("avatares").upload(caminho, blob, { contentType: "image/jpeg" });
+  if (error) {
+    console.error("Upload da foto:", error);
+    const m = error.message.toLowerCase();
+    if (m.includes("bucket not found")) return { erro: "O bucket \"avatares\" não existe. Execute supabase/perfil-foto.sql no Supabase." };
+    if (m.includes("row-level security") || m.includes("unauthorized")) return { erro: "Sem permissão para enviar. Execute supabase/perfil-foto.sql e entre de novo." };
+    return { erro: `Não foi possível enviar a foto (${error.message}).` };
+  }
+
+  const url = supabase.storage.from("avatares").getPublicUrl(caminho).data.publicUrl;
+  const { error: e2 } = await supabase.from("profiles").update({ foto_url: url }).eq("id", id);
+  if (e2) {
+    console.error("Guardar foto_url:", e2);
+    if (e2.message.includes("foto_url")) return { erro: "Falta a coluna foto_url. Execute supabase/perfil-foto.sql no Supabase." };
+    return { erro: `Não foi possível guardar a foto no perfil (${e2.message}).` };
+  }
+  return { url };
+}
+
 /* ---------- Profissional ---------- */
 
 export async function salvarPrecos(
@@ -198,6 +240,7 @@ export type ProfissionalDisponivel = {
   disponibilidade: number[];
   nota: number | null;
   avaliacoes: number;
+  foto_url: string | null;
 };
 
 // Só aparecem profissionais aprovados e com preços (vista criada no schema)

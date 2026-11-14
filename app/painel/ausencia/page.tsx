@@ -27,12 +27,12 @@ export default function DetalheAusencia() {
 
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get("id") ?? "";
-    setPedido(buscarPedido(id) ?? null);
+    buscarPedido(id).then(setPedido);
   }, []);
 
   if (!conta || pedido === undefined) return null;
 
-  if (!pedido || pedido.proprietarioEmail !== conta.email) {
+  if (!pedido || pedido.proprietarioId !== conta.id) {
     return (
       <PainelShell>
         <p className="text-muted">Esta ausência não foi encontrada na sua conta.</p>
@@ -70,7 +70,7 @@ export default function DetalheAusencia() {
         </span>
       </div>
 
-      <Avaliacao pedido={pedido} aoAvaliar={() => setPedido(buscarPedido(pedido.id) ?? null)} />
+      <Avaliacao pedido={pedido} aoAvaliar={() => buscarPedido(pedido.id).then(setPedido)} />
 
       <div className="mt-12 grid gap-12 lg:grid-cols-[1fr_300px]">
         {/* Registros das visitas */}
@@ -128,7 +128,9 @@ export default function DetalheAusencia() {
                 <div className="flex justify-between gap-3 py-3">
                   <dt className="text-muted">Método</dt>
                   <dd>
-                    {pedido.pagamento.metodo === "pix"
+                    {pedido.pagamento.metodo === "carteira"
+                      ? "Saldo ZELLO"
+                      : pedido.pagamento.metodo === "pix"
                       ? "Pix"
                       : `Cartão final ${pedido.pagamento.cartaoFinal}`}
                   </dd>
@@ -189,12 +191,13 @@ function Avaliacao({ pedido, aoAvaliar }: { pedido: Pedido; aoAvaliar: () => voi
 
   if (!podeAvaliar(pedido)) return null;
 
-  function enviar(e: React.FormEvent) {
+  async function enviar(e: React.FormEvent) {
     e.preventDefault();
     if (!nota) return setErro("Escolha uma nota de 1 a 5.");
     if (nota <= 2 && comentario.trim().length < 10)
       return setErro("Conte-nos em poucas palavras o que deu errado.");
-    avaliarPedido(pedido.id, nota, comentario);
+    const resultado = await avaliarPedido(pedido, nota, comentario);
+    if (resultado.erro) return setErro(resultado.erro);
     aoAvaliar();
   }
 
