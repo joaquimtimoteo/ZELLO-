@@ -22,15 +22,16 @@ export const metadata: Metadata = {
   icons: {
     icon: [
       {
-        url: "/public/fotos/icon.png",
-        type: "/public/fotos/icon.png",
-      },
-      {
-        url: "/public/fotos/icon.png",
-        sizes: "any",
+        url: "/fotos/icon.png",
+        type: "image/png",
       },
     ],
-    apple: "/public/fotos/icon.png",
+    apple: [
+      {
+        url: "/fotos/icon.png",
+        type: "image/png",
+      },
+    ],
   },
 };
 
