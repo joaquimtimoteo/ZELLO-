@@ -1,12 +1,9 @@
 // Next.js 16: este ficheiro substitui o antigo middleware.ts
-import type { NextRequest } from "next/server";
-import { updateSession } from "@/lib/supabase/proxy";
+// Protege só as áreas privadas; quem não tem sessão vai para /entrar.
+import { auth } from "@/lib/auth/server";
 
-export async function proxy(request: NextRequest) {
-  return await updateSession(request);
-}
+export default auth.middleware({ loginUrl: "/entrar" });
 
 export const config = {
-  // Corre em todas as páginas, exceto arquivos estáticos e imagens
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|fotos/|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
+  matcher: ["/painel/:path*", "/admin/:path*"],
 };
