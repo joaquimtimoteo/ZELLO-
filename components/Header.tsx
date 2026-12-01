@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion, useMotionValueEvent, useScroll } from "motion/react";
 import { AtalhoCarteira } from "@/components/AtalhoCarteira";
-import { createClient } from "@/lib/supabase/client";
+import { contaAtual } from "@/app/actions/conta";
 
 const links = [
   { id: "como-funciona", label: "Como funciona" },
@@ -23,9 +23,9 @@ export function Header() {
 
   // Só no navegador: verifica se há sessão para trocar os botões de conta
   useEffect(() => {
-    createClient()
-      .auth.getUser()
-      .then(({ data }) => setComSessao(Boolean(data.user)));
+    contaAtual()
+      .then((c) => setComSessao(Boolean(c)))
+      .catch(() => setComSessao(false));
   }, []);
 
   // Fundo do menu aparece ao rolar; no topo nenhuma secção fica ativa
@@ -117,7 +117,7 @@ export function Header() {
               </Link>
               <Link
                 href="/cadastro"
-                className="hidden rounded-full bg-white px-4 py-2 font-medium text-ink transition-colors hover:bg-neutral-200 sm:inline-block"
+                className="hidden rounded-full bg-champagne px-4 py-2 font-medium text-ink transition-colors hover:bg-paper sm:inline-block"
               >
                 Criar conta
               </Link>

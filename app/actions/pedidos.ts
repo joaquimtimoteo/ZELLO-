@@ -3,6 +3,7 @@
 import { consulta, mensagemDeErro } from "@/lib/db";
 import { exigirUsuario } from "@/lib/auth/sessao";
 import { enviarObjeto, urlLeitura } from "@/lib/armazenamento";
+import { reembolsarPedido } from "@/lib/cobrancas";
 import type { Cuidado, DadosCasa, Pedido, ResumoAvaliacoes } from "@/lib/pedidos";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -146,21 +147,12 @@ export async function salvarPedido(dados: {
   }
 }
 
-export async function pagarPedido(id: string, metodo: "pix" | "cartao", cartaoFinal?: string) {
-  const u = await exigirUsuario();
-  try {
-    await consulta("select public.pagar_pedido_demonstracao($1, $2, $3, $4)", [u.id, id, metodo, cartaoFinal ?? null]);
-    return {};
-  } catch {
-    return { erro: "Não foi possível confirmar o pagamento." };
-  }
-}
-
 // O profissional aceita ou recusa; recusar reembolsa (na base de dados)
 export async function responderPedido(id: string, aceitar: boolean) {
   const u = await exigirUsuario();
   try {
     await consulta("select public.responder_pedido($1, $2, $3)", [u.id, id, aceitar]);
+    if (!aceitar) await reembolsarPedido(id); // Pix/cartão: devolve na Stripe
     return {};
   } catch {
     return { erro: "Não foi possível responder ao pedido." };

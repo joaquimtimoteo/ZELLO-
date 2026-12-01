@@ -22,9 +22,20 @@
 19. Filtros, botões ou links que não fazem nada
 20. Frases de enchimento / insights que ninguém lê
 
+## Paleta
+| Cor | Hex | Uso |
+|---|---|---|
+| Azul petróleo | `#142B3B` | Fundo da app (`ink`). Confiança e segurança |
+| Grafite | `#27343C` | Painéis e cartões (`panel`, `grafite`) |
+| Off-white | `#F4F2EC` | Texto, secções claras e estado "selecionado" (`white`, `paper`) |
+| Champagne | `#D8C6A1` | Só a ação principal de cada ecrã e dados nos gráficos (`champagne`) |
+| Verde sálvia | `#82968A` | Só estados positivos: aprovado, pago, disponível (`salvia`) |
+
+Os tokens estão em `app/globals.css`. Não usar hex soltos nos componentes.
+
 ## Permitido
-- Preto #0a0a0a, cinzas, branco; fundo claro #efefef em secções alternadas
-- Cor de destaque só com significado (erro, estado), nunca decorativa
+- Fundo petróleo #142B3B, painéis grafite, texto off-white; secções claras em off-white #F4F2EC com texto petróleo
+- Cor de destaque só com significado: champagne = ação principal, sálvia = estado positivo, vermelho = erro
 - Bordas finas em vez de sombras
 - DM Sans, títulos font-light
 - Animação só quando informa algo (navegação, abrir/fechar, mudança de estado)

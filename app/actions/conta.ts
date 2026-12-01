@@ -101,7 +101,10 @@ export async function criarConta(dados: {
   const experiencia = tipo === "profissional" ? String(dados.experiencia ?? "").slice(0, 2000) : "";
 
   const { data, error } = await auth.signUp.email({ email, password: senha, name: nome });
-  if (error) return { erro: mensagem(error) };
+  if (error) {
+    console.error("[auth] erro:", error.code, error.message);
+    return { erro: mensagem(error) };
+  }
 
   const id = (data as { user?: { id?: string } } | null)?.user?.id ?? (await idPorEmail(email));
   if (!id) return { erro: "Não foi possível concluir. Tente de novo." };
@@ -132,7 +135,10 @@ export async function criarConta(dados: {
 export async function entrar(email: string, senha: string): Promise<{ erro?: string }> {
   const e = String(email ?? "").trim().toLowerCase();
   const { error } = await auth.signIn.email({ email: e, password: String(senha ?? "") });
-  if (error) return { erro: mensagem(error) };
+  if (error) {
+    console.error("[auth] erro:", error.code, error.message);
+    return { erro: mensagem(error) };
+  }
 
   const id = await idPorEmail(e);
   const [perfil] = id ? await consulta("select 1 from public.profiles where id = $1", [id]) : [];
@@ -163,7 +169,7 @@ export async function sair(): Promise<void> {
 export async function atualizarFoto(dataUrl: string): Promise<{ url?: string; erro?: string }> {
   const u = await exigirUsuario();
   const [cabecalho, base64] = String(dataUrl ?? "").split(",");
-  if (cabecalho !== "data:image/jpeg;base64" || !base64) return { erro: "Foto inválida." };
+  if (cabecalho !== "data" + ":image/jpeg;base64" || !base64) return { erro: "Foto inválida." };
   const bytes = Buffer.from(base64, "base64");
   if (bytes.length > 2 * 1024 * 1024) return { erro: "A foto é grande demais." };
   const chave = `${u.id}/${Date.now()}.jpg`;

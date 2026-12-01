@@ -146,7 +146,7 @@ export default function Verificacao() {
                 key={o.v}
                 className="flex cursor-pointer items-center gap-3 rounded-lg border border-line px-4 py-3 text-sm has-[:checked]:border-white/60"
               >
-                <input type="radio" name="documento" value={o.v} className="accent-white" />
+                <input type="radio" name="documento" value={o.v} className="accent-champagne" />
                 {o.r}
               </label>
             ))}

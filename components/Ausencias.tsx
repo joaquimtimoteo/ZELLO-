@@ -22,7 +22,7 @@ export function MinhasAusencias({ id }: { id: string }) {
         {pedidos.length > 0 && (
           <Link
             href="/painel/pedido/novo"
-            className="inline-flex h-10 items-center rounded-full bg-white px-5 text-sm font-medium text-ink transition-colors hover:bg-neutral-200"
+            className="inline-flex h-10 items-center rounded-full bg-champagne px-5 text-sm font-medium text-ink transition-colors hover:bg-paper"
           >
             Nova ausência
           </Link>
@@ -37,7 +37,7 @@ export function MinhasAusencias({ id }: { id: string }) {
           </p>
           <Link
             href="/painel/pedido/novo"
-            className="mt-6 inline-flex h-11 items-center rounded-full bg-white px-6 text-sm font-medium text-ink transition-colors hover:bg-neutral-200"
+            className="mt-6 inline-flex h-11 items-center rounded-full bg-champagne px-6 text-sm font-medium text-ink transition-colors hover:bg-paper"
           >
             Informar ausência
           </Link>

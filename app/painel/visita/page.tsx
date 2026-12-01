@@ -126,7 +126,7 @@ export default function RegistrarVisita() {
                   onChange={() =>
                     setFeitos((f) => (f.includes(c.slug) ? f.filter((x) => x !== c.slug) : [...f, c.slug]))
                   }
-                  className="accent-white"
+                  className="accent-champagne"
                 />
                 {nomeServico(c.slug)}
               </label>
@@ -141,7 +141,7 @@ export default function RegistrarVisita() {
             value={nota}
             onChange={(e) => setNota(e.target.value)}
             placeholder="Ex.: plantas regadas, correspondência recolhida e casa fechada."
-            className="mt-2 w-full rounded-lg border border-line bg-transparent px-4 py-3 outline-none placeholder:text-neutral-600 focus:border-white/60"
+            className="mt-2 w-full rounded-lg border border-line bg-transparent px-4 py-3 outline-none placeholder:text-muted/60 focus:border-white/60"
           />
         </label>
 

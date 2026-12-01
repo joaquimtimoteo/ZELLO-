@@ -60,7 +60,7 @@ export function Acompanhamento() {
             <li key={d.dia} className="w-[75%] shrink-0 snap-start md:w-auto">
               {/* Marcador na linha do tempo */}
               <div className="flex items-center gap-3">
-                <span className="h-2 w-2 shrink-0 rounded-full bg-white" />
+                <span className="h-2 w-2 shrink-0 rounded-full bg-champagne" />
                 <span className="h-px flex-1 bg-line" />
               </div>
               <p className="mt-4 text-sm">

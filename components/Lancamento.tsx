@@ -22,7 +22,7 @@ export function Lancamento() {
           <div className="mt-10">
             <Link
               href="/cadastro"
-              className="inline-flex h-12 items-center rounded-full bg-white px-6 font-medium text-ink transition-colors hover:bg-neutral-200"
+              className="inline-flex h-12 items-center rounded-full bg-champagne px-6 font-medium text-ink transition-colors hover:bg-paper"
             >
               Criar conta
             </Link>

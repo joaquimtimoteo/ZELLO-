@@ -1,13 +1,23 @@
 @import "tailwindcss";
 
-/* Identidade visual ZELLO — cores sólidas, sem degradês */
+/* Identidade visual ZELLO — cores sólidas, sem degradês.
+   Azul petróleo é o fundo; champagne marca a ação principal; sálvia marca estados positivos. */
 @theme {
-  --color-ink: #0a0a0a;
-  --color-panel: #141414;
-  --color-panel-2: #1c1c1c;
-  --color-line: rgb(255 255 255 / 0.1);
-  --color-paper: #efefef;
-  --color-muted: #a3a3a3;
+  --color-petroleo: #142b3b; /* confiança, segurança */
+  --color-salvia: #82968a; /* cuidado: estados positivos (aprovado, pago, disponível) */
+  --color-champagne: #d8c6a1; /* ação principal e destaque com valor */
+  --color-off-white: #f4f2ec; /* texto e secções claras */
+  --color-grafite: #27343c; /* painéis e contraste */
+
+  /* Papéis usados pelos componentes */
+  --color-ink: var(--color-petroleo);
+  --color-panel: var(--color-grafite);
+  --color-panel-2: #2f3d46;
+  --color-line: rgb(244 242 236 / 0.12);
+  --color-paper: var(--color-off-white);
+  --color-muted: #a8b3b8; /* 6,8:1 sobre o petróleo */
+  --color-white: var(--color-off-white); /* o "branco" da interface é o off-white */
+
   --font-sans: var(--font-dm-sans), ui-sans-serif, system-ui, sans-serif;
 }
 
@@ -18,5 +28,5 @@ html {
 
 body {
   background: var(--color-ink);
-  color: #f5f5f5;
+  color: var(--color-paper);
 }

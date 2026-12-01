@@ -6,8 +6,8 @@ import { useState } from "react";
 // Uma só cor de dados (validada contra o fundo escuro), marcas finas, grelha discreta,
 // tooltip ao passar o rato ou focar com o teclado, e tabela com os mesmos valores.
 
-const COR_DADOS = "#3987e5";
-const COR_DADOS_ATIVA = "#5c9eea";
+const COR_DADOS = "#d8c6a1"; // champagne
+const COR_DADOS_ATIVA = "#e8dcc2";
 
 type Ponto = { rotulo: string; valor: number; detalhe?: string };
 

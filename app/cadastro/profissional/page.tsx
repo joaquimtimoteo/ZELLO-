@@ -102,7 +102,7 @@ export default function CadastroProfissional() {
                 key={s.slug}
                 className="flex cursor-pointer items-center gap-3 rounded-lg border border-line px-4 py-3 text-sm has-[:checked]:border-white/60"
               >
-                <input type="checkbox" name="servicos" value={s.slug} className="accent-white" />
+                <input type="checkbox" name="servicos" value={s.slug} className="accent-champagne" />
                 {s.nome}
               </label>
             ))}
@@ -116,7 +116,7 @@ export default function CadastroProfissional() {
             name="experiencia"
             rows={3}
             placeholder="Ex.: 5 anos com jardinagem residencial."
-            className="mt-2 w-full rounded-lg border border-line bg-transparent px-4 py-3 text-white outline-none placeholder:text-neutral-600 focus:border-white/60"
+            className="mt-2 w-full rounded-lg border border-line bg-transparent px-4 py-3 text-white outline-none placeholder:text-muted/60 focus:border-white/60"
           />
         </label>
 

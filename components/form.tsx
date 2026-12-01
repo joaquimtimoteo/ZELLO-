@@ -53,7 +53,7 @@ export function AuthShell({
           sizes="50vw"
           className="object-cover"
         />
-        <div className="absolute inset-0 bg-black/30" />
+        <div className="absolute inset-0 bg-ink/30" />
       </div>
     </div>
   );
@@ -70,7 +70,7 @@ export function Campo({
       <input
         {...props}
         aria-invalid={erro ? true : undefined}
-        className={`mt-2 h-12 w-full rounded-lg border bg-transparent px-4 text-white outline-none transition-colors placeholder:text-neutral-600 focus:border-white/60 ${
+        className={`mt-2 h-12 w-full rounded-lg border bg-transparent px-4 text-white outline-none transition-colors placeholder:text-muted/60 focus:border-white/60 ${
           erro ? "border-red-400/70" : "border-line"
         }`}
       />
@@ -83,7 +83,7 @@ export function BotaoPrincipal({ children, ...props }: React.ButtonHTMLAttribute
   return (
     <button
       {...props}
-      className="h-12 w-full rounded-full bg-white font-medium text-ink transition-colors hover:bg-neutral-200 disabled:opacity-60"
+      className="h-12 w-full rounded-full bg-champagne font-medium text-ink transition-colors hover:bg-paper disabled:opacity-60"
     >
       {children}
     </button>

@@ -240,7 +240,7 @@ export default function NovoPedido() {
                         type="checkbox"
                         checked={Boolean(atual)}
                         onChange={() => alternarCuidado(s.slug)}
-                        className="accent-white"
+                        className="accent-champagne"
                       />
                       <Icone className="h-5 w-5 shrink-0 text-white/80" />
                       <span className="flex-1">
@@ -290,7 +290,7 @@ export default function NovoPedido() {
                     name="tipo"
                     checked={casa.tipo === t}
                     onChange={() => setCasa({ ...casa, tipo: t })}
-                    className="accent-white"
+                    className="accent-champagne"
                   />
                   {t === "casa" ? "Casa" : "Apartamento"}
                 </label>
@@ -347,7 +347,7 @@ export default function NovoPedido() {
                           name="profissional"
                           checked={profissionalId === p.id}
                           onChange={() => setProfissionalId(p.id)}
-                          className="mt-1.5 accent-white"
+                          className="mt-1.5 accent-champagne"
                         />
                         <Avatar nome={p.nome} fotoUrl={p.fotoUrl} />
                         <div className="flex-1">
@@ -435,7 +435,7 @@ export default function NovoPedido() {
             <button
               type="button"
               onClick={continuar}
-              className="h-12 rounded-full bg-white px-8 font-medium text-ink transition-colors hover:bg-neutral-200"
+              className="h-12 rounded-full bg-champagne px-8 font-medium text-ink transition-colors hover:bg-paper"
             >
               Continuar
             </button>
@@ -444,7 +444,7 @@ export default function NovoPedido() {
               type="button"
               onClick={confirmar}
               disabled={enviando}
-              className="h-12 rounded-full bg-white px-8 font-medium text-ink transition-colors hover:bg-neutral-200"
+              className="h-12 rounded-full bg-champagne px-8 font-medium text-ink transition-colors hover:bg-paper"
             >
               Confirmar e ir para o pagamento
             </button>
@@ -499,7 +499,7 @@ function AreaTexto({
         value={valor}
         placeholder={exemplo}
         onChange={(e) => onChange(e.target.value)}
-        className="mt-2 w-full rounded-lg border border-line bg-transparent px-4 py-3 text-white outline-none placeholder:text-neutral-600 focus:border-white/60"
+        className="mt-2 w-full rounded-lg border border-line bg-transparent px-4 py-3 text-white outline-none placeholder:text-muted/60 focus:border-white/60"
       />
     </label>
   );

@@ -86,7 +86,7 @@ export default function DetalheAusencia() {
             <ol className="mt-5 space-y-8 border-l border-line pl-6">
               {registros.map((v) => (
                 <li key={v.id} className="relative">
-                  <span className="absolute -left-[29px] top-1.5 h-2 w-2 rounded-full bg-white" />
+                  <span className="absolute -left-[29px] top-1.5 h-2 w-2 rounded-full bg-champagne" />
                   <p className="text-sm">{formatarDia(v.data)}</p>
                   <p className="mt-1 text-xs text-muted">{v.cuidados.map(nomeServico).join(" · ")}</p>
                   <p className="mt-3 text-white/80">{v.nota}</p>
@@ -152,7 +152,7 @@ export default function DetalheAusencia() {
                 <p className="text-muted">O pagamento ainda não foi feito.</p>
                 <Link
                   href={`/painel/pagamento?pedido=${pedido.id}`}
-                  className="mt-3 inline-flex h-10 items-center rounded-full bg-white px-5 font-medium text-ink"
+                  className="mt-3 inline-flex h-10 items-center rounded-full bg-champagne px-5 font-medium text-ink"
                 >
                   Pagar agora
                 </Link>
@@ -214,12 +214,12 @@ function Avaliacao({ pedido, aoAvaliar }: { pedido: Pedido; aoAvaliar: () => voi
           value={comentario}
           onChange={(e) => setComentario(e.target.value)}
           placeholder="Comentário (opcional). Ex.: muito cuidadoso com as plantas e sempre enviou fotos."
-          className="w-full rounded-lg border border-line bg-transparent px-4 py-3 outline-none placeholder:text-neutral-600 focus:border-white/60"
+          className="w-full rounded-lg border border-line bg-transparent px-4 py-3 outline-none placeholder:text-muted/60 focus:border-white/60"
         />
         {erro && <p className="text-sm text-red-300">{erro}</p>}
         <button
           type="submit"
-          className="h-11 rounded-full bg-white px-6 text-sm font-medium text-ink transition-colors hover:bg-neutral-200"
+          className="h-11 rounded-full bg-champagne px-6 text-sm font-medium text-ink transition-colors hover:bg-paper"
         >
           Enviar avaliação
         </button>

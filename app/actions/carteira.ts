@@ -23,7 +23,6 @@ const paraMovimento = (m: any): Movimento => ({
 function mensagem(e: unknown) {
   const m = mensagemDeErro(e);
   if (m.includes("Saldo insuficiente")) return "Saldo insuficiente.";
-  if (m.includes("entre R$")) return "O valor da carga deve estar entre R$ 10 e R$ 20.000.";
   if (m.includes("saque mínimo")) return "O saque mínimo é de R$ 20.";
   if (m.includes("chave Pix")) return "Informe a chave Pix.";
   if (m.includes("já pago")) return "Este pedido já foi pago.";
@@ -46,16 +45,6 @@ export async function meusMovimentos(): Promise<Movimento[]> {
     [u.id],
   );
   return linhas.map((l) => paraMovimento(l.j));
-}
-
-export async function carregarCarteira(valor: number, metodo: "pix" | "cartao") {
-  const u = await exigirUsuario();
-  try {
-    await consulta("select public.carregar_carteira_demonstracao($1, $2, $3)", [u.id, valor, metodo]);
-    return {};
-  } catch (e) {
-    return { erro: mensagem(e) };
-  }
 }
 
 export async function pagarComSaldo(pedidoId: string) {

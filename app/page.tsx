@@ -31,14 +31,14 @@ export default function Home() {
               <h2 className="text-4xl font-light sm:text-5xl">
                 Quem cuida da sua casa quando você viaja?
               </h2>
-              <p className="mt-6 max-w-md text-lg text-neutral-700">
+              <p className="mt-6 max-w-md text-lg text-grafite">
                 Imagine viajar por alguns dias ou semanas sabendo que a sua casa continua sendo
                 cuidada durante a sua ausência.
               </p>
             </div>
-            <ul className="divide-y divide-neutral-300 border-y border-neutral-300">
+            <ul className="divide-y divide-ink/15 border-y border-ink/15">
               {oportunidade.map((t) => (
-                <li key={t} className="py-6 text-neutral-800">
+                <li key={t} className="py-6 text-ink">
                   {t}
                 </li>
               ))}

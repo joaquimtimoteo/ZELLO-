@@ -47,7 +47,7 @@ export function Hero() {
       </AnimatePresence>
 
       {/* Camada escura para o texto ficar legível */}
-      <div className="absolute inset-0 bg-black/55" />
+      <div className="absolute inset-0 bg-ink/55" />
 
       <div className="relative mx-auto w-full max-w-6xl px-6 pb-16 pt-40">
         <h1 className="max-w-2xl text-5xl font-light leading-tight sm:text-7xl">
@@ -60,7 +60,7 @@ export function Hero() {
         <div className="mt-10">
           <a
             href="#como-funciona"
-            className="inline-flex h-12 items-center rounded-full bg-white px-6 font-medium text-ink transition-colors hover:bg-neutral-200"
+            className="inline-flex h-12 items-center rounded-full bg-champagne px-6 font-medium text-ink transition-colors hover:bg-paper"
           >
             Ver como funciona
           </a>

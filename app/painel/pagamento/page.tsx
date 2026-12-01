@@ -2,23 +2,18 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BotaoPrincipal, Campo } from "@/components/form";
 import { meuSaldo, pagarComSaldo } from "@/lib/carteira";
 import { IconeVoltar } from "@/components/icones";
 import { PainelShell, useConta } from "@/components/painel";
 import { catalogo } from "@/lib/catalogo";
 import {
-  cartaoValido,
-  formatarCartao,
-  formatarValidade,
-  validadeValida,
-} from "@/lib/financeiro";
-import {
   buscarPedido,
   formatarPeriodo,
   formatarReais,
-  pagarPedido,
+  confirmarRetorno,
+  pagarPedidoNaStripe,
   type Pedido,
 } from "@/lib/pedidos";
 
@@ -28,17 +23,43 @@ export default function PagamentoPedido() {
   const router = useRouter();
   const [conta] = useConta();
   const [pedido, setPedido] = useState<Pedido | null>();
-  const [metodo, setMetodo] = useState<"carteira" | "pix" | "cartao">("carteira");
+  const [metodo, setMetodo] = useState<"carteira" | "stripe">("stripe");
   const [saldo, setSaldo] = useState<number | null>(null);
-  const [cartao, setCartao] = useState("");
-  const [validade, setValidade] = useState("");
-  const [erros, setErros] = useState<Record<string, string | undefined>>({});
+  const [erro, setErro] = useState<string>();
   const [processando, setProcessando] = useState(false);
+  // Regresso da Stripe: "confirmando" enquanto o Pix compensa; "demorado" se passar de ~1 minuto
+  const [retorno, setRetorno] = useState<"confirmando" | "demorado" | null>(null);
+  const iniciado = useRef(false);
 
   useEffect(() => {
-    const id = new URLSearchParams(window.location.search).get("pedido") ?? "";
-    buscarPedido(id).then(setPedido);
+    if (iniciado.current) return;
+    iniciado.current = true;
+    const params = new URLSearchParams(window.location.search);
+    const id = params.get("pedido") ?? "";
+    const sessao = params.get("sessao");
     meuSaldo().then((s) => setSaldo(s.disponivel));
+
+    if (!sessao) {
+      buscarPedido(id).then(setPedido);
+      return;
+    }
+
+    // Confirma na Stripe sem esperar pelo webhook; repete durante 1 minuto (Pix)
+    setRetorno("confirmando");
+    let tentativas = 0;
+    const verificar = async () => {
+      const r = await confirmarRetorno(sessao);
+      const p = await buscarPedido(id);
+      setPedido(p);
+      if (r.estado !== "pendente" || p?.pagamento) {
+        setRetorno(null);
+        window.history.replaceState(null, "", `/painel/pagamento?pedido=${id}`);
+        return;
+      }
+      if (++tentativas >= 20) return setRetorno("demorado");
+      setTimeout(verificar, 3000);
+    };
+    verificar();
   }, []);
 
   if (!conta || pedido === undefined) return null;
@@ -48,6 +69,24 @@ export default function PagamentoPedido() {
       <PainelShell>
         <p className="text-muted">Este pedido não foi encontrado na sua conta.</p>
         <Link href="/painel" className="mt-4 inline-block underline">
+          Voltar ao painel
+        </Link>
+      </PainelShell>
+    );
+  }
+
+  if (retorno && !pedido.pagamento) {
+    return (
+      <PainelShell>
+        <h1 className="text-4xl font-light">
+          {retorno === "confirmando" ? "Confirmando o pagamento" : "O pagamento ainda não foi confirmado"}
+        </h1>
+        <p className="mt-3 max-w-xl text-muted">
+          {retorno === "confirmando"
+            ? "Estamos à espera da confirmação da Stripe. Com Pix, isto leva alguns segundos depois de pagar."
+            : "Se já pagou, a confirmação chega sozinha e o pedido aparece como pago no painel. Pode fechar esta página."}
+        </p>
+        <Link href="/painel" className="mt-8 inline-block underline">
           Voltar ao painel
         </Link>
       </PainelShell>
@@ -64,7 +103,7 @@ export default function PagamentoPedido() {
         </p>
         <Link
           href={`/painel/ausencia?id=${pedido.id}`}
-          className="mt-8 inline-flex h-11 items-center rounded-full bg-white px-6 text-sm font-medium text-ink"
+          className="mt-8 inline-flex h-11 items-center rounded-full bg-champagne px-6 text-sm font-medium text-ink"
         >
           Ver a ausência
         </Link>
@@ -72,32 +111,27 @@ export default function PagamentoPedido() {
     );
   }
 
-  async function concluir(final4?: string) {
+  async function concluir() {
     if (!pedido) return;
     setProcessando(true);
-    // Demonstração: o pagamento é registado na base de dados sem cobrança real
-    const resultado =
-      metodo === "carteira" ? await pagarComSaldo(pedido.id) : await pagarPedido(pedido.id, metodo, final4);
-    if (resultado.erro) {
-      setProcessando(false);
-      setErros({ pagamento: resultado.erro });
-      return;
+    setErro(undefined);
+    if (metodo === "carteira") {
+      const r = await pagarComSaldo(pedido.id);
+      if (r.erro) {
+        setProcessando(false);
+        return setErro(r.erro);
+      }
+      return router.push(`/painel/ausencia?id=${pedido.id}`);
     }
-    router.push(`/painel/ausencia?id=${pedido.id}`);
-  }
-
-  function pagarComCartao(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const f = new FormData(e.currentTarget);
-    const novos = {
-      cartao: cartaoValido(cartao) ? undefined : "Número de cartão inválido.",
-      nome: String(f.get("nome") ?? "").trim().length >= 3 ? undefined : "Informe o nome impresso no cartão.",
-      validade: validadeValida(validade) ? undefined : "Validade inválida ou vencida.",
-      cvv: /^\d{3,4}$/.test(String(f.get("cvv") ?? "")) ? undefined : "CVV com 3 ou 4 dígitos.",
-    };
-    setErros(novos);
-    if (Object.values(novos).some(Boolean)) return;
-    concluir(cartao.replace(/\D/g, "").slice(-4));
+    // Pix ou cartão: o cliente paga na página segura da Stripe e volta para aqui
+    const r = await pagarPedidoNaStripe(pedido.id);
+    if (r.url) return window.location.assign(r.url);
+    setProcessando(false);
+    setErro(
+      r.pendente
+        ? "Já existe um Pix gerado para este pedido, à espera de compensação. Assim que for pago, o pedido fica confirmado."
+        : (r.erro ?? "Não foi possível abrir o pagamento."),
+    );
   }
 
   return (
@@ -119,8 +153,8 @@ export default function PagamentoPedido() {
       <div className="mt-12 grid gap-12 lg:grid-cols-[1fr_340px]">
         <div className="max-w-xl">
           {/* Método */}
-          <div className="grid grid-cols-3 gap-2">
-            {(["carteira", "pix", "cartao"] as const).map((m) => (
+          <div className="grid grid-cols-2 gap-2">
+            {(["stripe", "carteira"] as const).map((m) => (
               <button
                 key={m}
                 type="button"
@@ -130,12 +164,12 @@ export default function PagamentoPedido() {
                   metodo === m ? "border-white bg-white text-ink" : "border-line text-white/80 hover:border-white/40"
                 }`}
               >
-                {m === "carteira" ? "Saldo ZELLO" : m === "pix" ? "Pix" : "Cartão de crédito"}
+                {m === "carteira" ? "Saldo ZELLO" : "Pix ou cartão"}
               </button>
             ))}
           </div>
 
-          {erros.pagamento && <p className="mt-6 text-sm text-red-300">{erros.pagamento}</p>}
+          {erro && <p className="mt-6 text-sm text-red-300">{erro}</p>}
 
           {metodo === "carteira" ? (
             <div className="mt-8">
@@ -161,52 +195,21 @@ export default function PagamentoPedido() {
                 </BotaoPrincipal>
               </div>
             </div>
-          ) : metodo === "pix" ? (
+          ) : (
             <div className="mt-8">
-              <div className="rounded-xl border border-dashed border-white/20 p-6">
-                <p className="text-xs uppercase tracking-wider text-muted">Demonstração</p>
-                <p className="mt-2 text-sm text-white/80">
-                  Na versão final, aparece aqui o código Pix gerado pelo processador de pagamentos.
-                  Nesta demonstração nenhum valor é cobrado.
+              <div className="rounded-xl border border-line p-6 text-sm text-white/80">
+                <p>
+                  O pagamento é feito na página segura da Stripe, com Pix ou cartão de crédito. A ZELLO
+                  não vê nem guarda os dados do seu cartão.
                 </p>
+                <p className="mt-3 text-muted">Com Pix, o código vale por 1 hora.</p>
               </div>
               <div className="mt-6">
                 <BotaoPrincipal type="button" onClick={() => concluir()} disabled={processando}>
-                  {processando ? "Confirmando pagamento…" : `Simular pagamento Pix de ${formatarReais(pedido.total)}`}
+                  {processando ? "Abrindo o pagamento…" : `Pagar ${formatarReais(pedido.total)}`}
                 </BotaoPrincipal>
               </div>
             </div>
-          ) : (
-            <form onSubmit={pagarComCartao} noValidate className="mt-8 space-y-5">
-              <p className="rounded-lg border border-dashed border-white/20 p-4 text-sm text-white/80">
-                Demonstração: nenhum valor é cobrado e o número do cartão não é guardado. Use o
-                cartão de teste <span className="whitespace-nowrap">4242 4242 4242 4242</span>.
-              </p>
-              <Campo
-                rotulo="Número do cartão"
-                inputMode="numeric"
-                autoComplete="off"
-                value={cartao}
-                onChange={(e) => setCartao(formatarCartao(e.target.value))}
-                erro={erros.cartao}
-              />
-              <Campo rotulo="Nome impresso no cartão" name="nome" autoComplete="off" erro={erros.nome} />
-              <div className="grid grid-cols-2 gap-4">
-                <Campo
-                  rotulo="Validade"
-                  placeholder="MM/AA"
-                  inputMode="numeric"
-                  autoComplete="off"
-                  value={validade}
-                  onChange={(e) => setValidade(formatarValidade(e.target.value))}
-                  erro={erros.validade}
-                />
-                <Campo rotulo="CVV" name="cvv" inputMode="numeric" maxLength={4} autoComplete="off" erro={erros.cvv} />
-              </div>
-              <BotaoPrincipal type="submit" disabled={processando}>
-                {processando ? "Confirmando pagamento…" : `Pagar ${formatarReais(pedido.total)}`}
-              </BotaoPrincipal>
-            </form>
           )}
         </div>
 

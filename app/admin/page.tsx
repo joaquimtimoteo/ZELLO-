@@ -207,7 +207,7 @@ export default function Admin() {
                     if (r.erro) alert(r.erro);
                     await recarregar();
                   }}
-                  className="h-10 rounded-full bg-white px-5 text-sm font-medium text-ink transition-colors hover:bg-neutral-200"
+                  className="h-10 rounded-full bg-champagne px-5 text-sm font-medium text-ink transition-colors hover:bg-paper"
                 >
                   Marcar como transferido
                 </button>
@@ -267,7 +267,7 @@ export default function Admin() {
                 <button
                   type="button"
                   onClick={() => decidir(p.id, true)}
-                  className="h-10 rounded-full bg-white px-5 text-sm font-medium text-ink transition-colors hover:bg-neutral-200"
+                  className="h-10 rounded-full bg-champagne px-5 text-sm font-medium text-ink transition-colors hover:bg-paper"
                 >
                   Aprovar
                 </button>

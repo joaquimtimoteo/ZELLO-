@@ -158,7 +158,7 @@ function Verificacao({ conta }: { conta: Conta }) {
       {(estado === "pendente" || estado === "recusado") && (
         <Link
           href="/painel/verificacao"
-          className="mt-6 inline-flex h-11 items-center rounded-full bg-white px-5 text-sm font-medium text-ink transition-colors hover:bg-neutral-200"
+          className="mt-6 inline-flex h-11 items-center rounded-full bg-champagne px-5 text-sm font-medium text-ink transition-colors hover:bg-paper"
         >
           Enviar documentos
         </Link>

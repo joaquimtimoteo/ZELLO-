@@ -19,7 +19,6 @@ export type Movimento = {
 export type Saldo = { disponivel: number; retido: number };
 
 export {
-  carregarCarteira,
   marcarSaquePago,
   meuSaldo,
   meusMovimentos,
@@ -27,3 +26,5 @@ export {
   saquesPorPagar,
   solicitarSaque,
 } from "@/app/actions/carteira";
+
+export { depositarNaCarteira, confirmarRetorno } from "@/app/actions/pagamentos";

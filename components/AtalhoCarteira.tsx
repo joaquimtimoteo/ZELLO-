@@ -21,7 +21,7 @@ export function AtalhoCarteira({ destaque = false }: { destaque?: boolean }) {
       aria-label={saldo === null ? "Carteira" : `Carteira, saldo disponível ${formatarReais(saldo)}`}
       className={`inline-flex h-9 items-center gap-2 rounded-full px-4 text-sm transition-colors ${
         destaque
-          ? "bg-white font-medium text-ink hover:bg-neutral-200"
+          ? "bg-champagne font-medium text-ink hover:bg-paper"
           : "border border-line text-white/80 hover:border-white/40 hover:text-white"
       }`}
     >

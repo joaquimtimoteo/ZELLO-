@@ -7,7 +7,8 @@ import { BotaoPrincipal } from "@/components/form";
 import { IconeVoltar } from "@/components/icones";
 import { PainelShell, useConta } from "@/components/painel";
 import {
-  carregarCarteira,
+  confirmarRetorno,
+  depositarNaCarteira,
   meusMovimentos,
   meuSaldo,
   solicitarSaque,
@@ -17,7 +18,7 @@ import {
 import { formatarReais } from "@/lib/pedidos";
 
 const ROTULO: Record<Movimento["tipo"], string> = {
-  carga: "Carga",
+  carga: "Depósito",
   pagamento: "Pagamento",
   recebimento: "Recebimento",
   reembolso: "Reembolso",
@@ -87,6 +88,8 @@ export default function Carteira() {
   const [movimentos, setMovimentos] = useState<Movimento[]>([]);
   const [aba, setAba] = useState<"carregar" | "sacar" | null>(null);
   const [aberto, setAberto] = useState<string | null>(null);
+  // Regresso da Stripe depois de um depósito
+  const [deposito, setDeposito] = useState<"confirmando" | "confirmado" | "pendente" | null>(null);
 
   async function recarregar() {
     const [s, m] = await Promise.all([meuSaldo(), meusMovimentos()]);
@@ -95,7 +98,23 @@ export default function Carteira() {
   }
 
   useEffect(() => {
-    if (conta) recarregar();
+    if (!conta) return;
+    recarregar();
+    const sessao = new URLSearchParams(window.location.search).get("sessao");
+    if (!sessao) return;
+    window.history.replaceState(null, "", "/painel/carteira");
+    setDeposito("confirmando");
+    let tentativas = 0;
+    const verificar = async () => {
+      const r = await confirmarRetorno(sessao);
+      if (r.estado === "pago") {
+        setDeposito("confirmado");
+        return recarregar();
+      }
+      if (r.estado === "invalido" || ++tentativas >= 20) return setDeposito("pendente");
+      setTimeout(verificar, 3000);
+    };
+    verificar();
   }, [conta]);
 
   if (!conta || !saldo) return null;
@@ -116,7 +135,7 @@ export default function Carteira() {
       id: "entradas",
       titulo: "Entradas",
       valor: formatarReais(soma(FILTROS.entradas)),
-      detalhe: profissional ? "Ganhos e reembolsos" : "Cargas e reembolsos",
+      detalhe: profissional ? "Ganhos e reembolsos" : "Depósitos e reembolsos",
       tema: "azul",
     },
     ...(profissional || saldo.retido > 0
@@ -150,6 +169,15 @@ export default function Carteira() {
       </Link>
 
       <h1 className="mt-10 text-4xl font-light">Carteira ZELLO</h1>
+      {deposito && (
+        <p role="status" className={`mt-4 max-w-xl text-sm ${deposito === "confirmado" ? "text-salvia" : "text-white/80"}`}>
+          {deposito === "confirmando"
+            ? "Confirmando o seu depósito com a Stripe…"
+            : deposito === "confirmado"
+              ? "Depósito confirmado. O valor já está no saldo disponível."
+              : "O depósito ainda não foi confirmado. Se pagou por Pix, o saldo aparece assim que a Stripe confirmar."}
+        </p>
+      )}
 
       <div className="mt-10 grid items-start gap-12 lg:grid-cols-[minmax(0,420px)_1fr]">
         {/* Coluna esquerda: cartões e ações */}
@@ -165,7 +193,7 @@ export default function Carteira() {
                 aba === "carregar" ? "bg-white text-ink" : "border border-line text-white/80 hover:border-white/40"
               }`}
             >
-              Adicionar saldo
+              Depositar
             </button>
             <button
               type="button"
@@ -179,7 +207,7 @@ export default function Carteira() {
             </button>
           </div>
 
-          {aba === "carregar" && <FormCarga aoConcluir={() => (setAba(null), recarregar())} />}
+          {aba === "carregar" && <FormCarga />}
           {aba === "sacar" && (
             <FormSaque disponivel={saldo.disponivel} aoConcluir={() => (setAba(null), recarregar())} />
           )}
@@ -240,19 +268,20 @@ function CampoValor({ valor, onChange }: { valor: string; onChange: (v: string) 
 
 const paraNumero = (v: string) => Number(v.replace(",", ".")) || 0;
 
-function FormCarga({ aoConcluir }: { aoConcluir: () => void }) {
+function FormCarga() {
   const [valor, setValor] = useState("");
-  const [metodo, setMetodo] = useState<"pix" | "cartao">("pix");
   const [erro, setErro] = useState<string>();
   const [enviando, setEnviando] = useState(false);
 
+  // O depósito é pago na página segura da Stripe (Pix ou cartão) e volta para a carteira
   async function enviar(e: React.FormEvent) {
     e.preventDefault();
     setEnviando(true);
-    const r = await carregarCarteira(paraNumero(valor), metodo);
+    setErro(undefined);
+    const r = await depositarNaCarteira(paraNumero(valor));
+    if (r.url) return window.location.assign(r.url);
     setEnviando(false);
-    if (r.erro) return setErro(r.erro);
-    aoConcluir();
+    setErro(r.erro ?? "Não foi possível abrir o pagamento.");
   }
 
   return (
@@ -272,21 +301,12 @@ function FormCarga({ aoConcluir }: { aoConcluir: () => void }) {
         ))}
       </div>
       <CampoValor valor={valor} onChange={setValor} />
-      <div className="grid grid-cols-2 gap-2">
-        {(["pix", "cartao"] as const).map((m) => (
-          <label
-            key={m}
-            className="flex cursor-pointer items-center gap-3 rounded-lg border border-line px-4 py-3 text-sm has-[:checked]:border-white/60"
-          >
-            <input type="radio" checked={metodo === m} onChange={() => setMetodo(m)} className="accent-white" />
-            {m === "pix" ? "Pix" : "Cartão"}
-          </label>
-        ))}
-      </div>
-      <p className="text-xs text-muted">Demonstração: nenhum valor é cobrado.</p>
+      <p className="text-xs text-muted">
+        Entre R$ 10 e R$ 20.000. Paga com Pix ou cartão na página segura da Stripe.
+      </p>
       {erro && <p className="text-sm text-red-300">{erro}</p>}
-      <BotaoPrincipal type="submit" disabled={enviando}>
-        {enviando ? "Adicionando…" : `Adicionar ${formatarReais(paraNumero(valor))}`}
+      <BotaoPrincipal type="submit" disabled={enviando || paraNumero(valor) <= 0}>
+        {enviando ? "Abrindo o pagamento…" : `Depositar ${formatarReais(paraNumero(valor))}`}
       </BotaoPrincipal>
     </form>
   );
@@ -328,7 +348,7 @@ function FormSaque({ disponivel, aoConcluir }: { disponivel: number; aoConcluir:
           value={chave}
           onChange={(e) => setChave(e.target.value)}
           placeholder="CPF, e-mail, telefone ou chave aleatória"
-          className="mt-2 h-12 w-full rounded-lg border border-line bg-transparent px-4 outline-none placeholder:text-neutral-600 focus:border-white/60"
+          className="mt-2 h-12 w-full rounded-lg border border-line bg-transparent px-4 outline-none placeholder:text-muted/60 focus:border-white/60"
         />
       </label>
       <p className="text-xs text-muted">Saque mínimo de R$ 20. A equipe ZELLO confirma a transferência.</p>

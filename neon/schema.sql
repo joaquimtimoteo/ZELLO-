@@ -184,36 +184,7 @@ language sql stable as $$
   where m.usuario_id = p_usuario
 $$;
 
--- Pagamento de DEMONSTRAÇÃO por Pix/cartão (será trocado pelo processador real)
-create or replace function public.pagar_pedido_demonstracao(p_usuario uuid, p_pedido uuid, p_metodo text, p_cartao_final text default null)
-returns void language plpgsql as $$
-declare
-  ped public.pedidos;
-  taxa numeric;
-begin
-  select * into ped from public.pedidos where id = p_pedido for update;
-  if ped.id is null or ped.proprietario_id <> p_usuario then raise exception 'Pedido não encontrado'; end if;
-  if ped.estado not in ('aguardando', 'confirmado') then raise exception 'Este pedido não pode ser pago'; end if;
-  if exists (select 1 from public.pagamentos where pedido_id = p_pedido) then raise exception 'Pedido já pago'; end if;
-  if p_metodo not in ('pix', 'cartao') then raise exception 'Método inválido'; end if;
-  select comissao into taxa from public.configuracoes;
-  insert into public.pagamentos (pedido_id, metodo, cartao_final, valor, comissao, liquido_profissional)
-  values (ped.id, p_metodo, case when p_metodo = 'cartao' then p_cartao_final end,
-          ped.total, round(ped.total * taxa, 2), ped.total - round(ped.total * taxa, 2));
-end $$;
-
-create or replace function public.carregar_carteira_demonstracao(p_usuario uuid, p_valor numeric, p_metodo text)
-returns void language plpgsql as $$
-begin
-  if p_usuario is null then raise exception 'Sem sessão'; end if;
-  if p_valor is null or p_valor < 10 or p_valor > 20000 then
-    raise exception 'O valor da carga deve estar entre R$ 10 e R$ 20.000';
-  end if;
-  if p_metodo not in ('pix', 'cartao') then raise exception 'Método inválido'; end if;
-  insert into public.movimentos (usuario_id, tipo, valor, descricao)
-  values (p_usuario, 'carga', round(p_valor, 2),
-          case p_metodo when 'pix' then 'Carga por Pix' else 'Carga por cartão' end);
-end $$;
+-- Pagamentos por Pix e cartão: ver neon/stripe.sql (Stripe Checkout)
 
 create or replace function public.pagar_pedido_com_saldo(p_usuario uuid, p_pedido uuid)
 returns void language plpgsql as $$

@@ -19,12 +19,12 @@ export type Cartao = {
 const ALTURA = 210; // altura de cada cartão
 const VISIVEL = 64; // quanto de cada cartão de trás fica à vista
 
-// Cores sólidas (sem degradê), cada uma com significado; texto branco com contraste ≥ 5,9:1
+// Cores sólidas da paleta (sem degradê), cada uma com significado; contraste do texto ≥ 4,6:1
 const TEMAS = {
-  verde: "bg-[#1f6f4a] text-white border border-white/15", // disponível
-  bronze: "bg-[#8a5a1c] text-white border border-white/15", // retido, à espera
-  azul: "bg-[#23518f] text-white border border-white/15", // entradas
-  vinho: "bg-[#7a2e2e] text-white border border-white/15", // saídas
+  verde: "bg-salvia text-ink border border-ink/10", // disponível
+  bronze: "bg-champagne text-ink border border-ink/10", // retido, à espera
+  azul: "bg-grafite text-white border border-white/15", // entradas
+  vinho: "bg-[#6b3434] text-white border border-white/15", // saídas
 };
 
 // O cartão aberto é controlado pela página, que mostra os movimentos ao lado
@@ -154,11 +154,11 @@ function CartaoVisual({
         <span className="text-lg font-light tracking-wide">
           ZELLO<sup className="ml-0.5 text-[10px]">®</sup>
         </span>
-        <span className="text-sm opacity-70">{cartao.titulo}</span>
+        <span className="text-sm opacity-80">{cartao.titulo}</span>
       </div>
       <div>
         <p className="text-4xl font-light">{cartao.valor}</p>
-        <p className="mt-1 text-xs opacity-60">{cartao.detalhe}</p>
+        <p className="mt-1 text-xs opacity-80">{cartao.detalhe}</p>
       </div>
     </motion.div>
   );

@@ -85,7 +85,7 @@ export default async function DetalheServico({ params }: Props) {
             </dl>
             <Link
               href={`/painel/pedido/novo?servico=${servico.slug}`}
-              className="mt-6 flex h-12 items-center justify-center rounded-full bg-white font-medium text-ink transition-colors hover:bg-neutral-200"
+              className="mt-6 flex h-12 items-center justify-center rounded-full bg-champagne font-medium text-ink transition-colors hover:bg-paper"
             >
               Contratar este serviço
             </Link>

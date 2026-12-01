@@ -18,27 +18,27 @@ type Layout = {
 
 function layout({ previa, titulo, paragrafos, botao }: Layout) {
   const corpo = paragrafos
-    .map((p) => `<p style="margin:0 0 16px;font-size:16px;line-height:1.6;color:#d4d4d4;">${p}</p>`)
+    .map((p) => `<p style="margin:0 0 16px;font-size:16px;line-height:1.6;color:#d6dade;">${p}</p>`)
     .join("");
 
   const cta = botao
-    ? `<a href="${esc(botao.url)}" style="display:inline-block;margin-top:8px;padding:12px 24px;border-radius:999px;background:#ffffff;color:#0a0a0a;font-size:15px;font-weight:600;text-decoration:none;">${esc(botao.texto)}</a>`
+    ? `<a href="${esc(botao.url)}" style="display:inline-block;margin-top:8px;padding:12px 24px;border-radius:999px;background:#d8c6a1;color:#142b3b;font-size:15px;font-weight:600;text-decoration:none;">${esc(botao.texto)}</a>`
     : "";
 
   return `<!doctype html>
 <html lang="pt-BR">
-<body style="margin:0;padding:0;background:#0a0a0a;">
+<body style="margin:0;padding:0;background:#142b3b;">
   <div style="display:none;max-height:0;overflow:hidden;opacity:0;">${esc(previa)}</div>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0a0a0a;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#142b3b;">
     <tr><td align="center" style="padding:40px 16px;">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;font-family:Helvetica,Arial,sans-serif;">
-        <tr><td style="padding-bottom:32px;font-size:24px;font-weight:300;letter-spacing:1px;color:#ffffff;">ZELLO</td></tr>
-        <tr><td style="background:#141414;border:1px solid #2a2a2a;border-radius:20px;padding:32px;">
-          <h1 style="margin:0 0 20px;font-size:26px;font-weight:300;line-height:1.3;color:#ffffff;">${titulo}</h1>
+        <tr><td style="padding-bottom:32px;font-size:24px;font-weight:300;letter-spacing:1px;color:#f4f2ec;">ZELLO</td></tr>
+        <tr><td style="background:#27343c;border:1px solid #34444d;border-radius:20px;padding:32px;">
+          <h1 style="margin:0 0 20px;font-size:26px;font-weight:300;line-height:1.3;color:#f4f2ec;">${titulo}</h1>
           ${corpo}
           ${cta}
         </td></tr>
-        <tr><td style="padding-top:24px;font-size:13px;line-height:1.5;color:#8a8a8a;">
+        <tr><td style="padding-top:24px;font-size:13px;line-height:1.5;color:#a8b3b8;">
           ZELLO · Sua casa nunca fica sem cuidado.<br>
           Você recebeu este e-mail porque tem uma conta na ZELLO.
         </td></tr>

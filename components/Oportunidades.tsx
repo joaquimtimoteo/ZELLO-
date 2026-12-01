@@ -54,7 +54,7 @@ export function Oportunidades({ conta }: { conta: Conta }) {
             {aprovado && !comPrecos && (
               <Link
                 href="/painel/perfil"
-                className="mt-5 inline-flex h-10 items-center rounded-full bg-white px-5 text-sm font-medium text-ink transition-colors hover:bg-neutral-200"
+                className="mt-5 inline-flex h-10 items-center rounded-full bg-champagne px-5 text-sm font-medium text-ink transition-colors hover:bg-paper"
               >
                 Definir preços
               </Link>
@@ -70,7 +70,7 @@ export function Oportunidades({ conta }: { conta: Conta }) {
                     type="button"
                     disabled={ocupado === p.id}
                     onClick={() => responder(p.id, true)}
-                    className="h-10 rounded-full bg-white px-5 text-sm font-medium text-ink transition-colors hover:bg-neutral-200"
+                    className="h-10 rounded-full bg-champagne px-5 text-sm font-medium text-ink transition-colors hover:bg-paper"
                   >
                     Aceitar pedido
                   </button>
@@ -103,7 +103,7 @@ export function Oportunidades({ conta }: { conta: Conta }) {
                   </p>
                   <Link
                     href={`/painel/visita?pedido=${p.id}`}
-                    className="inline-flex h-10 items-center rounded-full bg-white px-5 text-sm font-medium text-ink transition-colors hover:bg-neutral-200"
+                    className="inline-flex h-10 items-center rounded-full bg-champagne px-5 text-sm font-medium text-ink transition-colors hover:bg-paper"
                   >
                     Registrar visita
                   </Link>
