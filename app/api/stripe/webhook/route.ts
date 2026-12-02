@@ -11,12 +11,15 @@ export async function POST(req: Request) {
 
   const corpo = await req.text();
 
-  let evento: Stripe.Event;
-  try {
-    evento = stripe().webhooks.constructEvent(corpo, assinatura, segredo);
-  } catch {
-    return new Response("assinatura inválida", { status: 400 });
+  // Aceita vários segredos separados por vírgula (destino da conta + destino do Connect)
+  let evento: Stripe.Event | null = null;
+  for (const s of segredo.split(",").map((x) => x.trim()).filter(Boolean)) {
+    try {
+      evento = stripe().webhooks.constructEvent(corpo, assinatura, s);
+      break;
+    } catch {}
   }
+  if (!evento) return new Response("assinatura inválida", { status: 400 });
 
   const novo = await consulta<{ id: string }>(
     "insert into eventos_stripe (id, tipo) values ($1, $2) on conflict do nothing returning id",
