@@ -42,17 +42,26 @@ export default function CadastroProfissional() {
     if (Object.values(novos).some(Boolean)) return;
 
     setEnviando(true);
-    const resultado = await criarConta({
-      tipo: "profissional",
-      nome: v("nome").trim(),
-      email: v("email"),
-      telefone: v("telefone"),
-      bairro: v("bairro").trim(),
-      servicos: escolhidos,
-      experiencia: v("experiencia").trim(),
-      senha: v("senha"),
-    });
-    setEnviando(false);
+    let resultado: Awaited<ReturnType<typeof criarConta>>;
+    try {
+      resultado = await criarConta({
+        tipo: "profissional",
+        nome: v("nome").trim(),
+        email: v("email"),
+        telefone: v("telefone"),
+        bairro: v("bairro").trim(),
+        servicos: escolhidos,
+        experiencia: v("experiencia").trim(),
+        senha: v("senha"),
+      });
+    } catch (falha) {
+      // O servidor caiu ou a rede falhou: o botão não pode ficar preso
+      console.error("[cadastro]", falha);
+      setErros({ senha: "Não foi possível conectar ao servidor. Tente de novo em instantes." });
+      return;
+    } finally {
+      setEnviando(false);
+    }
     if (resultado.erro) {
       setErros(resultado.erro.includes("e-mail") ? { email: resultado.erro } : { senha: resultado.erro });
       return;
