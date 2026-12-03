@@ -44,7 +44,10 @@ function mensagem(e: { message?: string; code?: string } | null | undefined): st
   const t = `${e?.code ?? ""} ${e?.message ?? ""}`.toLowerCase();
   if (t.includes("verif")) return "Confirme o seu e-mail antes de entrar.";
   if (t.includes("already") || t.includes("exist")) return "Este e-mail já tem conta.";
-  if (t.includes("invalid")) return "E-mail ou senha incorretos.";
+  // Só o erro de credenciais vira "senha incorreta"; outros "invalid" (ex.: "Invalid origin") não
+  const credenciais = ["invalid_credentials", "invalid_email_or_password", "invalid email or password", "invalid password"];
+  if (credenciais.some((c) => t.includes(c))) return "E-mail ou senha incorretos.";
+  if (t.includes("email_address_invalid") || t.includes("invalid email")) return "Informe um e-mail válido.";
   if (t.includes("password")) return "A senha precisa de pelo menos 8 caracteres.";
   if (t.includes("rate") || t.includes("too many")) return "Muitas tentativas. Aguarde um pouco e tente de novo.";
   return "Não foi possível concluir. Tente de novo.";

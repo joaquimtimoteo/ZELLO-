@@ -20,7 +20,8 @@ function paraPedido(l: any): Pedido {
     inicio: l.inicio,
     fim: l.fim,
     cuidados: l.cuidados ?? [],
-    casa: l.casa ?? { tipo: "casa", acesso: "", animais: "", observacoes: "" },
+    // "acesso" só vem da base de dados para quem o pode ver (ver selecionar)
+    casa: { tipo: "casa", acesso: "", animais: "", observacoes: "", ...(l.casa ?? {}) },
     profissionalId: l.profissional_id,
     profissionalNome: umSo(l.profissional)?.nome ?? "Profissional",
     itens: (l.itens ?? []).map((i: any) => ({ ...i, precoVisita: Number(i.precoVisita) })),
@@ -51,9 +52,20 @@ function paraPedido(l: any): Pedido {
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
-// Cada pedido sai do Postgres já montado em JSON (datas e números chegam certos)
-const SELECIONAR = `
+// Cada pedido sai do Postgres já montado em JSON (datas e números chegam certos).
+// casa.acesso (onde está a chave, alarme…) é sensível: a base de dados só o devolve ao proprietário
+// do pedido e ao profissional depois de o pedido estar pago (sem reembolso) e aceite. Os outros
+// recebem a casa sem esse campo, por isso nunca chega ao navegador.
+function selecionar(leitor: string) {
+  return `
 select to_jsonb(p) || jsonb_build_object(
+  'casa', case
+    when p.proprietario_id = ${leitor}
+      or (p.profissional_id = ${leitor} and p.estado = 'confirmado'
+          and exists (select 1 from public.pagamentos g where g.pedido_id = p.id and g.reembolsado_em is null))
+    then p.casa
+    else p.casa - 'acesso'
+  end,
   'pagamento', (select to_jsonb(g) from public.pagamentos g where g.pedido_id = p.id),
   'visitas', coalesce((select jsonb_agg(to_jsonb(v) order by v.data, v.criado_em)
                          from public.visitas v where v.pedido_id = p.id), '[]'::jsonb),
@@ -63,9 +75,15 @@ select to_jsonb(p) || jsonb_build_object(
                      from public.profiles x where x.id = p.proprietario_id)
 ) as j
 from public.pedidos p`;
+}
 
-async function consultar(onde: string, params: unknown[]): Promise<Pedido[]> {
-  const linhas = await consulta<{ j: unknown }>(`${SELECIONAR} where ${onde} order by p.inicio`, params);
+// leitorId: quem está a ver (vem sempre da sessão); decide se casa.acesso é devolvido
+async function consultar(onde: string, params: unknown[], leitorId: string): Promise<Pedido[]> {
+  const leitor = `$${params.length + 1}::uuid`;
+  const linhas = await consulta<{ j: unknown }>(`${selecionar(leitor)} where ${onde} order by p.inicio`, [
+    ...params,
+    leitorId,
+  ]);
   return linhas.map((l) => paraPedido(l.j));
 }
 
@@ -88,18 +106,18 @@ async function assinarFotos(pedidos: Pedido[]): Promise<Pedido[]> {
 
 export async function pedidosDe(_proprietarioId?: string): Promise<Pedido[]> {
   const u = await exigirUsuario();
-  return consultar("p.proprietario_id = $1", [u.id]);
+  return consultar("p.proprietario_id = $1", [u.id], u.id);
 }
 
 export async function pedidosDoProfissional(_profissionalId?: string): Promise<Pedido[]> {
   const u = await exigirUsuario();
-  return consultar("p.profissional_id = $1", [u.id]);
+  return consultar("p.profissional_id = $1", [u.id], u.id);
 }
 
 export async function todosOsPedidos(): Promise<Pedido[]> {
   const u = await exigirUsuario();
   if (u.tipo !== "admin") return [];
-  return consultar("true", []);
+  return consultar("true", [], u.id);
 }
 
 export async function buscarPedido(id: string): Promise<Pedido | null> {
@@ -108,6 +126,7 @@ export async function buscarPedido(id: string): Promise<Pedido | null> {
     const [p] = await consultar(
       "p.id = $1 and (p.proprietario_id = $2 or p.profissional_id = $2 or public.e_admin($2))",
       [id, u.id],
+      u.id,
     );
     if (!p) return null;
     const [comLinks] = await assinarFotos([p]);
@@ -136,7 +155,7 @@ export async function salvarPedido(dados: {
        values ($1, $2, $3, $4, $5::jsonb, $6::jsonb) returning id`,
       [u.id, dados.profissionalId, dados.inicio, dados.fim, JSON.stringify(dados.cuidados), JSON.stringify(dados.casa)],
     );
-    const [pedido] = await consultar("p.id = $1", [novo.id]);
+    const [pedido] = await consultar("p.id = $1", [novo.id], u.id);
     return { pedido };
   } catch (e) {
     return {

@@ -15,8 +15,18 @@ export default function Entrar() {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     setAEnviar(true);
-    const resultado = await entrar(String(f.get("email") ?? ""), String(f.get("senha") ?? ""));
-    setAEnviar(false);
+    setErro(undefined);
+    let resultado: Awaited<ReturnType<typeof entrar>>;
+    try {
+      resultado = await entrar(String(f.get("email") ?? ""), String(f.get("senha") ?? ""));
+    } catch (falha) {
+      // O servidor caiu ou a rede falhou: o botão não pode ficar preso
+      console.error("[entrar]", falha);
+      setErro("Não foi possível conectar ao servidor. Tente de novo em instantes.");
+      return;
+    } finally {
+      setAEnviar(false);
+    }
     if (resultado.erro) {
       setErro(resultado.erro);
       return;
