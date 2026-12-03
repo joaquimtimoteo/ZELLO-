@@ -18,21 +18,6 @@ export const metadata: Metadata = {
     "Plataforma que conecta proprietários a profissionais verificados para cuidar da sua casa enquanto você está fora.",
 
   applicationName: "ZELLO",
-
-  icons: {
-    icon: [
-      {
-        url: "/fotos/icon.png",
-        type: "image/png",
-      },
-    ],
-    apple: [
-      {
-        url: "/fotos/icon.png",
-        type: "image/png",
-      },
-    ],
-  },
 };
 
 export default function RootLayout({
