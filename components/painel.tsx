@@ -7,22 +7,39 @@ import { AtalhoCarteira } from "@/components/AtalhoCarteira";
 import { contaAtual, sair, type Conta } from "@/lib/sessao";
 
 // Carrega a conta da sessão; sem sessão, manda para o login.
+// Se o servidor falhar (rede, base de dados a acordar), tenta mais 2 vezes; depois mostra a
+// página de erro (app/error.tsx) em vez de deixar a página em branco para sempre.
 export function useConta() {
   const router = useRouter();
   const [conta, setConta] = useState<Conta | null>(null);
+  const [falha, setFalha] = useState<unknown>(null);
 
   useEffect(() => {
     let ativo = true;
-    contaAtual().then((c) => {
-      if (!ativo) return;
-      if (!c) router.replace("/entrar");
-      else setConta(c);
-    });
+    let espera: ReturnType<typeof setTimeout> | undefined;
+    const carregar = (tentativa: number) => {
+      contaAtual().then(
+        (c) => {
+          if (!ativo) return;
+          if (!c) router.replace("/entrar");
+          else setConta(c);
+        },
+        (erro) => {
+          if (!ativo) return;
+          console.error("[conta] falha ao carregar:", erro);
+          if (tentativa >= 2) return setFalha(erro ?? new Error("Falha ao carregar a conta"));
+          espera = setTimeout(() => carregar(tentativa + 1), 1000 * (tentativa + 1));
+        },
+      );
+    };
+    carregar(0);
     return () => {
       ativo = false;
+      clearTimeout(espera);
     };
   }, [router]);
 
+  if (falha) throw falha;
   return [conta, setConta] as const;
 }
 
