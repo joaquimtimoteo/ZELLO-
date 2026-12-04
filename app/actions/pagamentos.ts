@@ -61,7 +61,10 @@ export async function depositarNaCarteira(valor: number): Promise<Resposta> {
 
 // Chamado quando o cliente volta da Stripe: confirma já, sem esperar pelo webhook.
 // Pix pode demorar alguns segundos a compensar; nesse caso devolve "pendente".
-export async function confirmarRetorno(sessaoId: string): Promise<{ estado: "pago" | "pendente" | "invalido" }> {
+// Um erro do servidor devolve "erro" (e não "pendente"), para a página não ficar à espera para sempre.
+export async function confirmarRetorno(
+  sessaoId: string,
+): Promise<{ estado: "pago" | "pendente" | "invalido" | "erro" }> {
   const u = await exigirUsuario();
   if (!/^cs_[A-Za-z0-9_]+$/.test(sessaoId)) return { estado: "invalido" };
   const dono = await consulta("select 1 from public.cobrancas where sessao_id = $1 and usuario_id = $2", [
@@ -73,7 +76,7 @@ export async function confirmarRetorno(sessaoId: string): Promise<{ estado: "pag
     const r = await processarSessao(sessaoId);
     return { estado: r === "pendente" ? "pendente" : "pago" };
   } catch (e) {
-    console.error("[stripe] confirmar retorno:", mensagemDeErro(e));
-    return { estado: "pendente" };
+    console.error("[stripe] confirmar retorno:", sessaoId, mensagemDeErro(e));
+    return { estado: "erro" };
   }
 }

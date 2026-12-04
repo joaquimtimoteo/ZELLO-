@@ -28,7 +28,7 @@ export default function PagamentoPedido() {
   const [erro, setErro] = useState<string>();
   const [processando, setProcessando] = useState(false);
   // Regresso da Stripe: "confirmando" enquanto o Pix compensa; "demorado" se passar de ~1 minuto
-  const [retorno, setRetorno] = useState<"confirmando" | "demorado" | null>(null);
+  const [retorno, setRetorno] = useState<"confirmando" | "demorado" | "erro" | null>(null);
   const iniciado = useRef(false);
 
   useEffect(() => {
@@ -47,10 +47,16 @@ export default function PagamentoPedido() {
     // Confirma na Stripe sem esperar pelo webhook; repete durante 1 minuto (Pix)
     setRetorno("confirmando");
     let tentativas = 0;
+    let erros = 0;
     const verificar = async () => {
-      const r = await confirmarRetorno(sessao);
-      const p = await buscarPedido(id);
-      setPedido(p);
+      const r = await confirmarRetorno(sessao).catch(() => ({ estado: "erro" as const }));
+      const p = await buscarPedido(id).catch(() => undefined);
+      if (p !== undefined) setPedido(p);
+      // Erro do servidor: tenta mais 2 vezes e depois mostra o erro em vez de esperar 1 minuto
+      if (r.estado === "erro" && !p?.pagamento) {
+        if (++erros >= 3) return setRetorno("erro");
+        return setTimeout(verificar, 3000);
+      }
       if (r.estado !== "pendente" || p?.pagamento) {
         setRetorno(null);
         window.history.replaceState(null, "", `/painel/pagamento?pedido=${id}`);
@@ -79,10 +85,16 @@ export default function PagamentoPedido() {
     return (
       <PainelShell>
         <h1 className="text-4xl font-light">
-          {retorno === "confirmando" ? "Confirmando o pagamento" : "O pagamento ainda não foi confirmado"}
+          {retorno === "confirmando"
+            ? "Confirmando o pagamento"
+            : retorno === "erro"
+              ? "Não foi possível confirmar o pagamento"
+              : "O pagamento ainda não foi confirmado"}
         </h1>
         <p className="mt-3 max-w-xl text-muted">
-          {retorno === "confirmando"
+          {retorno === "erro"
+            ? "Não conseguimos confirmar o pagamento agora. Se já pagou, não pague de novo: a confirmação chega sozinha e o pedido aparece como pago no painel. Se não aparecer em alguns minutos, fale com o suporte."
+            : retorno === "confirmando"
             ? "Estamos à espera da confirmação da Stripe. Com Pix, isto leva alguns segundos depois de pagar."
             : "Se já pagou, a confirmação chega sozinha e o pedido aparece como pago no painel. Pode fechar esta página."}
         </p>
