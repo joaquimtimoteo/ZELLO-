@@ -89,7 +89,7 @@ export default function Carteira() {
   const [aba, setAba] = useState<"carregar" | "sacar" | null>(null);
   const [aberto, setAberto] = useState<string | null>(null);
   // Regresso da Stripe depois de um depósito
-  const [deposito, setDeposito] = useState<"confirmando" | "confirmado" | "pendente" | null>(null);
+  const [deposito, setDeposito] = useState<"confirmando" | "confirmado" | "pendente" | "erro" | null>(null);
 
   async function recarregar() {
     const [s, m] = await Promise.all([meuSaldo(), meusMovimentos()]);
@@ -105,8 +105,14 @@ export default function Carteira() {
     window.history.replaceState(null, "", "/painel/carteira");
     setDeposito("confirmando");
     let tentativas = 0;
+    let erros = 0;
     const verificar = async () => {
-      const r = await confirmarRetorno(sessao);
+      const r = await confirmarRetorno(sessao).catch(() => ({ estado: "erro" as const }));
+      // Erro do servidor: tenta mais 2 vezes e depois mostra o erro em vez de esperar 1 minuto
+      if (r.estado === "erro") {
+        if (++erros >= 3) return setDeposito("erro");
+        return setTimeout(verificar, 3000);
+      }
       if (r.estado === "pago") {
         setDeposito("confirmado");
         return recarregar();
@@ -175,7 +181,9 @@ export default function Carteira() {
             ? "Confirmando o seu depósito com a Stripe…"
             : deposito === "confirmado"
               ? "Depósito confirmado. O valor já está no saldo disponível."
-              : "O depósito ainda não foi confirmado. Se pagou por Pix, o saldo aparece assim que a Stripe confirmar."}
+              : deposito === "erro"
+                ? "Não conseguimos confirmar o depósito agora. Se já pagou, não pague de novo: o saldo aparece assim que a confirmação chegar."
+                : "O depósito ainda não foi confirmado. Se pagou por Pix, o saldo aparece assim que a Stripe confirmar."}
         </p>
       )}
 
