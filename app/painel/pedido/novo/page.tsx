@@ -415,7 +415,7 @@ export default function NovoPedido() {
             </ul>
             <p className="mt-4 text-xs text-muted">
               Sem taxas adicionais: você paga o total acima. O pedido fica confirmado quando o
-              profissional aceitar. Nesta fase o pagamento é de demonstração, sem cobrança.
+              profissional aceitar.
             </p>
           </section>
         )}

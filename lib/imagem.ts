@@ -1,4 +1,4 @@
-// Reduz uma foto no navegador antes de a guardar (demonstração sem servidor).
+// Reduz uma foto no navegador antes de a enviar para o servidor.
 export async function reduzirFoto(arquivo: File, ladoMaximo = 800, qualidade = 0.7): Promise<string> {
   const url = URL.createObjectURL(arquivo);
   try {
