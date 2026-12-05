@@ -41,9 +41,6 @@ export function AuthShell({
           {subtitulo && <p className="mt-3 text-muted">{subtitulo}</p>}
           <div className="mt-10">{children}</div>
         </div>
-        <p className="text-xs text-muted">
-          Versão de demonstração: os dados ficam guardados apenas neste navegador.
-        </p>
       </div>
       <div className="relative hidden lg:block">
         <Image
